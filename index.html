@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<title>CVScan – Free ATS resume checker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr"></header>
+
+<main id="top">
+<div class="stage"><div class="blob"></div><div class="glass-grid"></div>
+<div class="wrap hero">
+<div class="title"><div class="tag">RESUME CHECKER</div><h1>Want to get shortlisted?<span class="serif">Check your score</span></h1></div>
+<div>
+<div id="drop">
+<p>Drop your resume here or choose a file.<br>PDF &amp; DOCX only. Max 2MB file size.</p>
+<button class="btn" id="pick">Upload Your Resume</button><input type="file" id="file" accept=".pdf,.docx" hidden>
+<div class="priv">🔒 Your file is read in your browser. Nothing is uploaded or stored.</div>
+<div style="margin-top:10px"><label for="role" class="priv">Target role: </label><select id="role"></select></div>
+<div style="margin-top:8px"><button class="linkbtn" id="tp">Paste text instead</button></div>
+<div id="paste"><textarea id="ptxt" placeholder="Paste your resume text"></textarea><div class="row"><button class="btn" id="pgo">Check pasted text</button></div></div>
+</div>
+<div id="status" role="status"></div>
+</div>
+<div class="mock" id="board">
+<div class="l"><b>Your Score</b><svg viewBox="0 0 120 70"><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/><path id="arc" d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--ok)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" style="opacity:0;transition:stroke-dashoffset .8s"/></svg><b id="score" style="color:var(--muted)">0/100</b>
+<div id="cats" style="text-align:left"><div class="mini"><span>Content</span><span class="pill p-none">–</span></div><div class="mini"><span>Sections</span><span class="pill p-none">–</span></div><div class="mini"><span>ATS Essentials</span><span class="pill p-none">–</span></div><div class="mini"><span>HR Red Flags</span><span class="pill p-none">–</span></div><div class="mini"><span>Discrimination</span><span class="pill p-none">–</span></div><div class="mini"><span>Keywords</span><span class="pill p-none">–</span></div></div></div>
+<div class="r" id="detail"><h3 style="margin:0 0 14px;font-size:1.2rem">YOUR RESULTS</h3><p style="font-size:1.05rem;color:var(--muted);margin:0">Upload your resume or paste your text to see your score and exactly what to fix.</p></div>
+</div></div>
+</div>
+
+<section class="blk"><div class="wrap faq"><h2>Frequently asked questions</h2><div id="faq" style="margin-top:24px"></div></div></section>
+</main>
+<footer id="ftr"></footer>
+
+<script src="data.js"></script>
+<script src="nav.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+/* FAQ */
+const FAQ=[
+["What is a resume checker?","A resume checker reviews your resume for formatting, content, keywords, spelling-style issues and red flags, and tells you what to fix so applicant tracking systems and recruiters can read it easily."],
+["How do I check my resume score?","Upload a PDF or DOCX (max 2MB) or paste your text. You get an overall score plus scores for content, sections, ATS essentials, HR red flags and bias risks."],
+["How do I improve my resume score?","Fix the red items first. Add measurable results to bullets, use standard section headings, remove first-person phrases and filler buzzwords, and keep the layout to simple text."],
+["How do I know my resume is ATS compliant?","If the checker can read your text, finds your contact details and standard headings, and flags no layout problems, your resume is likely to parse well."],
+["What is a good ATS score?","80 and above is strong. 60 to 79 is decent with fixes worth making. Below 60 usually means missing sections or hard-to-read formatting."],
+["Can an ATS read PDFs?","Most can read text-based PDFs exported from Word or Google Docs. Scanned or image-only PDFs often cannot be read. If this tool can't read your file, an ATS probably can't either."],
+["Can an ATS read a resume with columns, icons or charts?","Often not reliably. Columns can scramble reading order, and icons or charts are usually skipped. A single-column layout with plain text is the safest."],
+["Is my data private?","Files are read in your browser using JavaScript. Your resume is not sent to any server by this site."]];
+$("faq").innerHTML=FAQ.map((f,i)=>"<details"+(i===0?" open":"")+"><summary>"+f[0]+"</summary><p>"+f[1]+"</p></details>").join("");
+
+/* upload */
+const drop=$("drop");
+$("pick").onclick=()=>$("file").click();
+$("file").onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+["dragover","dragenter"].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];f&&load(f)});
+$("tp").onclick=()=>{const p=$("paste");p.style.display=p.style.display==="block"?"none":"block"};
+$("pgo").onclick=()=>analyze($("ptxt").value,{pages:null});
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+async function load(f){
+  const st=$("status");
+  const ext=f.name.split(".").pop().toLowerCase();
+  if(!["pdf","docx"].includes(ext)){st.textContent="Only PDF and DOCX files are supported.";return}
+  if(f.size>2*1024*1024){st.textContent="File is over 2MB. Please upload a smaller file.";return}
+  st.textContent="Reading "+f.name+"…";
+  try{
+    const buf=await f.arrayBuffer();let text="",pages=null;
+    if(ext==="pdf"){
+      const pdf=await pdfjsLib.getDocument({data:buf}).promise;pages=pdf.numPages;
+      for(let p=1;p<=pages;p++){
+        const c=await(await pdf.getPage(p)).getTextContent();let y=null,line="";
+        for(const it of c.items){const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>3){text+=line.trim()+"\n";line=""}line+=it.str+" ";y=yy}
+        text+=line.trim()+"\n";
+      }
+    }else text=(await mammoth.extractRawText({arrayBuffer:buf})).value;
+    st.textContent="";analyze(text,{pages,file:f.name});
+  }catch(err){st.textContent="Couldn't read that file. Try another export, or paste the text instead."}
+}
+
+/* analysis */
+const STOP=new Set("a about above after all also an and any are as at be been being but by can could do does each for from had has have he her his how i if in into is it its may more most must my no not of on or other our out over per she should so some such than that the their them then there these they this those to under up us use was we were what when where which while who will with would you your etc ability work working team strong experience years year including within across new well".split(" "));
+const words=t=>t.toLowerCase().match(/[a-z][a-z+#.\-]*[a-z+#]|[a-z]/g)||[];
+let RT="",CATS={},SEL="Content",META={};
+function analyze(text,meta){
+  text=text.trim();RT=text;if(!meta.quiet)META=meta;
+  const lower=text.toLowerCase(),wc=words(text).length;
+  const lines=text.split("\n").map(l=>l.trim()).filter(Boolean);
+  const bl=lines.filter(l=>/^[-•*▪–·●◦]\s*/.test(l)).map(l=>l.replace(/^[-•*▪–·●◦]\s*/,""));
+  const bullets=bl.length?bl:lines.filter(l=>l.length>50&&/^[A-Z]/.test(l));
+  const C={Content:[],Sections:[],"ATS Essentials":[],"HR Red Flags":[],Discrimination:[],Keywords:[]};
+  const add=(c,name,st,msg,ex,sg)=>C[c].push({name,st,msg,ex:ex||[],sg:sg||""});
+
+  // Content
+  add("Content","ATS Parse Rate",wc>=150?"ok":"bad",wc>=150?"We could read "+wc+" words of text from your resume.":"We could read very little text. Scanned or image-based resumes are invisible to most ATS. Export a text-based PDF or use DOCX.");
+  const noNum=bullets.filter(b=>!/\d/.test(b));
+  const bad=bullets.length&&noNum.length/bullets.length>.4;
+  add("Content","Quantifying Impact",!bullets.length?"warn":bad?"bad":noNum.length?"warn":"ok",
+    !bullets.length?"We couldn't identify bullet points. Use bullets to list your achievements.":noNum.length?noNum.length+" of "+bullets.length+" bullets have no measurable result. A good resume shows the impact you made. Recruiters are far more likely to invite those who quantify it.":"Every bullet includes a number or metric.",
+    noNum.slice(0,3),noNum.length?"Try: Delivered {XX} weekly reports for the finance team, cutting month-end close by {X} days.":"");
+  const starts={};bullets.forEach(b=>{const w=b.split(/\s+/)[0].toLowerCase();if(w.length>2)starts[w]=(starts[w]||0)+1});
+  const rep=Object.entries(starts).filter(e=>e[1]>=3);
+  add("Content","Repetition",rep.length?"warn":"ok",rep.length?"These words start 3 or more bullets: "+rep.map(e=>e[0]+" ("+e[1]+")").join(", ")+". Vary your openings.":"Your bullets open with varied words.");
+  const TYPOS={recieve:"receive",seperate:"separate",definately:"definitely",managment:"management",experiance:"experience",sucessful:"successful",responsable:"responsible",developement:"development",enviroment:"environment",accomodate:"accommodate",achive:"achieve",langauge:"language",knowlege:"knowledge",bussiness:"business",teh:"the"};
+  const ty=Object.keys(TYPOS).filter(t=>new RegExp("\\b"+t+"\\b").test(lower));
+  add("Content","Spelling & Grammar",ty.length?"bad":"ok",ty.length?"Possible misspellings: "+ty.map(t=>t+" → "+TYPOS[t]).join(", ")+". We check common errors only, so proofread too.":"No common misspellings found. We only check frequent errors, so still proofread.");
+  const marks=new Set((text.match(/^\s*[-•*▪–·●◦]/gm)||[]).map(s=>s.trim()));
+  add("Content","Bullets Consistency",marks.size>1?"warn":"ok",marks.size>1?"You use "+marks.size+" different bullet styles. Pick one.":"Bullet style is consistent.");
+
+  // Sections
+  [["Experience",/\b(work |professional )?experience\b|employment|work history/,"fail"],["Education",/\beducation\b|academic/,"fail"],["Skills",/\bskills\b|technologies|competencies/,"fail"],["Summary",/\b(summary|profile|objective)\b/,"warn"],["Projects or Certifications",/\bprojects?\b|certifications?/,"warn"]].forEach(([n,r,lvl])=>
+    add("Sections",n,r.test(lower)?"ok":lvl==="fail"?"bad":"warn",r.test(lower)?n+" section found.":"No clear “"+n+"” heading. ATS parsers look for standard headings."));
+
+  // ATS essentials
+  const em=/[\w.+-]+@[\w-]+\.[\w.-]+/.test(text),ph=/(\+?\d[\d\s().-]{8,}\d)/.test(text),ln=/linkedin\.com|github\.com/i.test(text);
+  add("ATS Essentials","Email address",em?"ok":"bad",em?"Email found.":"No email found. Put it at the top as plain text.");
+  add("ATS Essentials","Phone number",ph?"ok":"bad",ph?"Phone number found.":"No phone number found.");
+  add("ATS Essentials","LinkedIn / GitHub link",ln?"ok":"warn",ln?"Profile link found.":"Add a LinkedIn or GitHub URL as plain text.");
+  const pg=meta.pages;
+  add("ATS Essentials","Length",(pg&&pg>2)||wc>900?"warn":wc<250?"bad":"ok",(pg?pg+" page(s), ":"")+wc+" words. "+((pg&&pg>2)||wc>900?"Trim to one or two pages.":wc<250?"Too short. Aim for 300–800 words.":"Good length."));
+  const dt=/\b(19|20)\d{2}\b|present/i.test(text);
+  add("ATS Essentials","Dates",dt?"ok":"warn",dt?"Dates found.":"Add dates like “Jan 2022 – Present” to each role.");
+  const odd=/[│┃┆▌■□★☆►◆●]/.test(text)||/\t.*\t/.test(text);
+  add("ATS Essentials","Layout & symbols",odd?"warn":"ok",odd?"Tables, tabs or decorative symbols can scramble ATS parsing. Use simple text.":"No table-like characters or odd symbols detected.");
+
+  // HR red flags
+  const fp=(lower.match(/\b(i|my|me)\b/g)||[]).length;
+  add("HR Red Flags","First-person language",fp?"warn":"ok",fp?"Found "+fp+" uses of I, my or me. Resumes use implied first person.":"No first-person language.");
+  const wk=lower.match(/responsible for|duties included|helped with|worked on|various/g)||[];
+  add("HR Red Flags","Weak phrases",wk.length?"warn":"ok",wk.length?"Weak phrases found: "+[...new Set(wk)].join(", ")+". Replace with specific actions.":"No weak phrases.",bullets.filter(b=>/responsible for|duties included|helped with|worked on|various/i.test(b)).slice(0,3));
+  const bz=lower.match(/team player|hard-?working|results-driven|go-getter|synergy|detail-oriented|self-motivated|think outside the box|dynamic/g)||[];
+  add("HR Red Flags","Buzzwords",bz.length?"warn":"ok",bz.length?"Buzzwords found: "+[...new Set(bz)].join(", ")+". Show these with evidence instead.":"No overused buzzwords.");
+  const lp=lines.filter(l=>l.length>320).length;
+  add("HR Red Flags","Long paragraphs",lp?"warn":"ok",lp?lp+" very long block(s) of text. Break into short bullets.":"No dense text blocks.");
+
+  // Discrimination
+  const dk=[["Date of birth or age",/date of birth|\bdob\b|\bage\s*[:\-]|\bborn\b/],["Marital status",/marital status|\b(married|single|divorced)\b/],["Nationality, religion or gender",/nationality|religion|\bgender\b/],["Full street address",/\d+\s+\w+\s+(street|st\.|road|rd\.|avenue|ave\.|lane|ln\.)\b/]];
+  dk.forEach(([n,r])=>add("Discrimination",n,r.test(lower)?"warn":"ok",r.test(lower)?n+" appears in your resume. Remove it to reduce bias risk.":"No mention of "+n.toLowerCase()+"."));
+
+  keywordChecks(lower,"").forEach(k=>C.Keywords.push(k));
+  CATS=C;SEL=meta.sel||(meta.quiet?SEL:"Content");render();
+  const r=$("board");
+  if(!meta.quiet||meta.sel){r.scrollIntoView({behavior:"smooth"})}
+  if(!meta.quiet)$("status").textContent="Checked "+(meta.file||"your pasted text")+".";
+}
+
+const cnt=(l,t)=>Math.max(...t.split("|").map(a=>(l.match(new RegExp("(^|[^a-z0-9+#])"+rx(a)+"(s|es)?(?![a-z0-9+#])","g"))||[]).length));
+const lab1=t=>t.split("|")[0];
+function detectRole(lower){
+  let best=null,bs=0;const head=lower.slice(0,700);
+  for(const [n,r] of Object.entries(ROLES)){const s=r.k.filter(k=>has(lower,k)).length+(r.t.test(head)?5:0)+(r.t.test(lower)?2:0);if(s>bs){bs=s;best=n}}
+  return bs>=5?best:null;
+}
+function keywordChecks(lower,jd){
+  const out=[],sel=$("role").value;
+  const role=sel&&ROLES[sel]?sel:detectRole(lower);
+  if(role){
+    const k=ROLES[role].k,hit=k.filter(x=>has(lower,x)),miss=k.filter(x=>!has(lower,x));
+    const p=hit.length/k.length;
+    out.push({name:"Role keywords: "+role+(sel?"":" (auto-detected)"),st:p>=.55?"ok":p>=.3?"warn":"bad",msg:"Your resume covers "+hit.length+" of "+k.length+" terms commonly expected for this role. Add the missing ones only if you really have the skill, in your Skills section and inside bullets that show how you used them. Terms are listed from most to least important.",ex:[],sg:"",chips:{hit:hit.map(lab1),miss:miss.slice(0,14).map(lab1)}});
+  }else out.push({name:"Role keywords",st:"warn",msg:"We couldn't tell which role you're targeting. Choose a target role above to get keyword suggestions.",ex:[],sg:""});
+  if(jd&&jd.trim().length>=40){
+    const jl=jd.toLowerCase(),all=new Set();Object.values(ROLES).forEach(r=>r.k.forEach(x=>all.add(x)));
+    const sk=[...all].map(t=>[t,cnt(jl,t)]).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);
+    const f={};words(jd).filter(w=>!STOP.has(w)&&w.length>3).forEach(w=>f[w]=(f[w]||0)+1);
+    const extra=Object.entries(f).filter(e=>e[1]>=2&&!sk.some(s=>s.split("|").includes(e[0])||s.includes(e[0]))).sort((a,b)=>b[1]-a[1]).slice(0,10).map(e=>e[0]);
+    const terms=[...sk.slice(0,20),...extra].slice(0,28);
+    const hit=terms.filter(t=>has(lower,t)),miss=terms.filter(t=>!has(lower,t));
+    const p=terms.length?hit.length/terms.length:0;
+    out.push({name:"Job description match",st:!terms.length?"warn":p>=.7?"ok":p>=.45?"warn":"bad",msg:terms.length?"Your resume contains "+hit.length+" of "+terms.length+" key terms from this job post ("+Math.round(p*100)+"%). Mirror the job's exact wording for the skills you have; many ATS filters search for those words.":"We couldn't pull clear keywords from that job description. Paste the full text.",ex:[],sg:"",chips:{hit:hit.map(lab1),miss:miss.map(lab1)}});
+  }
+  const used=VERBS.filter(v=>new RegExp("\\b"+v+"\\b").test(lower)),unused=VERBS.filter(v=>!used.includes(v));
+  out.push({name:"Action verbs",st:used.length>=8?"ok":used.length>=4?"warn":"bad",msg:"You use "+used.length+" strong action verbs. Aim for 8 or more, and start bullets with them.",ex:[],sg:"",chips:{hit:used,miss:unused.slice(0,10),mh:"Try using"}});
+  return out;
+}
+function chipHtml(x){if(!x.chips)return"";const c=x.chips;return (c.hit.length?"<b style='font-size:.85rem'>Found</b><div class='chips'>"+c.hit.map(h=>"<span class='chip hit'>"+esc(h)+"</span>").join("")+"</div>":"")+(c.miss.length?"<b style='font-size:.85rem'>"+(c.mh||"Missing, add if true")+"</b><div class='chips'>"+c.miss.map(h=>"<span class='chip'>"+esc(h)+"</span>").join("")+"</div>":"")}
+const rs=$("role");rs.innerHTML="<option value=''>Auto-detect</option>"+Object.keys(ROLES).map(r=>"<option>"+r+"</option>").join("");
+rs.onchange=()=>{if(RT)analyze(RT,{...META,quiet:true,sel:"Keywords"})};
+const W={ok:1,warn:.5,bad:0};
+const pct=c=>Math.round(CATS[c].reduce((s,x)=>s+W[x.st],0)/CATS[c].length*100);
+const pcls=p=>p>=80?"p-ok":p>=60?"p-warn":"p-bad";
+function render(){
+  const ws={Content:25,Sections:15,"ATS Essentials":20,"HR Red Flags":10,Discrimination:5,Keywords:25};
+  let tot=0;for(const c in CATS)tot+=pct(c)*ws[c]/100;tot=Math.round(tot);
+  $("score").textContent=tot+"/100";$("score").style.color=tot>=80?"var(--ok)":tot>=60?"var(--warn)":"var(--bad)";
+  $("arc").style.opacity=1;$("arc").style.stroke=$("score").style.color;$("arc").style.strokeDashoffset=100-tot;
+  $("cats").innerHTML=Object.keys(CATS).map(c=>{const p=pct(c);return "<button class='cat"+(c===SEL?" on":"")+"' data-c='"+c+"'><span>"+c.toUpperCase()+"</span><span class='pill "+pcls(p)+"'>"+p+"%</span></button>"}).join("");
+  document.querySelectorAll(".cat").forEach(b=>b.onclick=()=>{SEL=b.dataset.c;render()});
+  const lab={ok:["No issues","p-ok"],warn:["1 issue","p-warn"],bad:["Fix this","p-bad"]};
+  $("detail").innerHTML="<h3 style='margin:0 0 14px;font-size:1.2rem'>"+SEL.toUpperCase()+"</h3>"+CATS[SEL].map(x=>"<div class='chk'><div><h3>"+x.name+"<span class='pill "+lab[x.st][1]+"'>"+lab[x.st][0]+"</span></h3><p>"+esc(x.msg)+"</p>"+x.ex.map(e=>"<div class='ex'>✕ "+esc(e)+"</div>").join("")+(x.sg?"<div class='sg'>✓ "+esc(x.sg)+"</div>":"")+chipHtml(x)+"</div></div>").join("");
+}
+
+
+/* open from builder */
+try{if(location.hash==="#check"){const t=localStorage.getItem("cvscan_text");if(t){localStorage.removeItem("cvscan_text");analyze(t,{file:"your builder resume"})}}}catch(e){}
+/* cursor-reactive glow */
+(()=>{
+  const st=document.querySelector(".stage"),bl=document.querySelector(".blob");
+  if(!st||!bl)return;
+  let tx=0,ty=0,x=0,y=0,run=false;
+  const rest=()=>{const r=st.getBoundingClientRect();tx=r.width/2;ty=r.height-240};
+  const draw=()=>{bl.style.transform="translate3d("+(x-bl.offsetWidth/2)+"px,"+(y-bl.offsetHeight/2)+"px,0)"};
+  const tick=()=>{x+=(tx-x)*.07;y+=(ty-y)*.07;draw();if(Math.abs(tx-x)>.5||Math.abs(ty-y)>.5)requestAnimationFrame(tick);else run=false};
+  const go=()=>{if(!run){run=true;requestAnimationFrame(tick)}};
+  rest();x=tx;y=ty;draw();
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  st.addEventListener("pointermove",e=>{const r=st.getBoundingClientRect();tx=e.clientX-r.left;ty=e.clientY-r.top;go()});
+  st.addEventListener("pointerleave",()=>{rest();go()});
+  addEventListener("resize",()=>{rest();x=tx;y=ty;draw()});
+})();
+</script>
+</body>
+</html>
