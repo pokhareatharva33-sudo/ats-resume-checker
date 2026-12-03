@@ -1,0 +1,29 @@
+(function(){
+const MENUS={Resume:[["Tools",[["AI Resume Builder","Helps you land interviews","builder.html"],["Resume Checker","Is your resume good enough?","index.html"],["Resume Templates","Free resume layouts","templates.html"],["Resume Examples","Generate or explore","examples.html"]]],["Learning",[["How to write a resume"],["Choosing a resume format"],["Writing a resume summary"],["Fit your experience on one page"]]]],Pricing:null};
+const t=document.createElement("div");t.id="toast";document.body.append(t);
+window.toast=m=>{t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2200)};
+function closeMenus(){document.querySelectorAll(".menu").forEach(m=>m.classList.remove("open"));document.querySelectorAll(".nb").forEach(b=>b.removeAttribute("aria-expanded"))}
+const hd=document.getElementById("hdr");
+if(hd){
+  hd.innerHTML='<div class="wrap"><nav><a class="logo" href="index.html">CVScan</a><span id="menus" style="display:flex;gap:2px"></span><span class="sp"></span><button class="btn out hide" data-soon="Sign in">Sign In</button><a class="btn hide" href="builder.html">Get Started</a></nav></div>';
+  const mh=hd.querySelector("#menus");
+  for(const [name,cols] of Object.entries(MENUS)){
+    const d=document.createElement("div");d.className="dd";
+    const b=document.createElement("button");b.className="nb";b.textContent=name+(cols?" ▾":"");d.append(b);
+    if(!cols){b.onclick=()=>toast(name+" is coming soon")}
+    else{
+      const m=document.createElement("div");m.className="menu";
+      m.innerHTML=cols.map(c=>"<div class='col'><h4>"+c[0]+"</h4>"+c[1].map(i=>i[2]?"<a href='"+i[2]+"'>"+i[0]+(i[1]?"<small>"+i[1]+"</small>":"")+"</a>":"<button data-n='"+i[0]+"'>"+i[0]+"</button>").join("")+"</div>").join("");
+      m.onclick=e=>{const x=e.target.closest("button");if(x){closeMenus();toast(x.dataset.n+" is coming soon")}};
+      d.append(m);
+      b.onclick=e=>{e.stopPropagation();const o=m.classList.contains("open");closeMenus();if(!o){m.classList.add("open");b.setAttribute("aria-expanded","true")}};
+    }
+    mh.append(d);
+  }
+  hd.querySelectorAll("[data-soon]").forEach(b=>b.onclick=()=>toast(b.dataset.soon+" is coming soon"));
+}
+const ft=document.getElementById("ftr");
+if(ft)ft.innerHTML='<div class="wrap">© CVScan · <a href="index.html">Resume Checker</a> · <a href="builder.html">Resume Builder</a> · <a href="templates.html">Templates</a> · <a href="examples.html">Examples</a><br>Scores come from simple rule-based checks and are a guide, not a guarantee.</div>';
+document.addEventListener("click",closeMenus);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenus()});
+})();
