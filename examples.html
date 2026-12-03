@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<title>CVScan – Resume Examples</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="inner">
+<header id="hdr"></header>
+<div class="wrap title pg"><div class="tag">RESUME EXAMPLES</div><h1>See what good looks like<span class="serif">Pick a role, then generate a fresh example</span></h1></div>
+<div class="wrap exgrid">
+<div><div class="priv" style="margin-bottom:8px">Choose a role</div><div class="rl" id="rl"></div></div>
+<div>
+<div class="glass tbar" style="margin-bottom:16px"><label for="tpl" class="priv">Template</label><select id="tpl" style="width:auto"></select>
+<button class="btn" id="gen">Generate new example</button><button class="btn out" id="use">Use this in the builder</button><button class="btn out" id="copy">Copy bullets</button></div>
+<div id="pv"></div>
+<div class="glass" style="margin-top:16px"><b>Why this example works</b><ul class="tips"><li>Every bullet starts with an action verb, not “responsible for”.</li><li>Each bullet includes a number: a percentage, amount or team size.</li><li>The skills line uses the exact keywords recruiters search for in this role.</li></ul>
+<span class="priv">Generate re-rolls the numbers so you can see the pattern. Replace them with your real results.</span></div>
+</div></div>
+<footer id="ftr"></footer>
+<script src="data.js"></script><script src="nav.js"></script><script src="resume.js"></script>
+<script>
+const $=id=>document.getElementById(id),L=t=>t.split("|")[0];
+const EX={
+"Software engineer":{t:"Software Engineer",c:"Northwind Pay",d:"B.Tech, Computer Science",s:"Backend engineer with 5 years of experience building scalable APIs and cloud services for fintech products.",b:["Built Python microservices handling {k}K requests per day with 99.9% uptime","Cut API latency by {p}% by adding Redis caching and tuning PostgreSQL queries","Automated CI/CD with GitHub Actions and Docker, reducing deploy time from 40 to {n} minutes","Mentored {n} junior engineers through code review and weekly design sessions"]},
+"Data analyst / scientist":{t:"Data Analyst",c:"BrightMart",d:"B.Sc., Statistics",s:"Analyst with 4 years of experience turning messy data into dashboards and decisions for retail teams.",b:["Built Power BI dashboards used by {n} regional managers to track weekly sales","Cleaned and joined {k}K+ rows in SQL and Python, cutting reporting time by {p}%","Ran A/B tests on the checkout flow that lifted conversion by {n}%","Forecasted demand with regression models, reducing stockouts by {p}%"]},
+"Product manager":{t:"Product Manager",c:"Loopwork",d:"MBA",s:"Product manager with 6 years of experience shipping B2B SaaS features from discovery to launch.",b:["Led the roadmap for a core workflow used by {k}K customers, growing weekly active use by {p}%","Ran {n} user interviews per quarter and turned findings into a prioritized backlog","Launched self-serve onboarding that improved activation by {p}%","Aligned engineering, design and sales across {n} squads using OKRs"]},
+"Marketing":{t:"Digital Marketing Manager",c:"Kite Commerce",d:"B.A., Marketing",s:"Growth marketer with 5 years of experience driving qualified leads through SEO, paid media and email.",b:["Grew organic traffic by {p}% in 12 months through SEO and content strategy","Managed a ${k}K monthly paid media budget and lowered cost per lead by {p}%","Built email automation flows that raised repeat purchases by {n}%","Reported campaign ROI from Google Analytics to leadership every month"]},
+"Sales":{t:"Account Executive",c:"Cloudline",d:"B.B.A., Business Administration",s:"B2B account executive with 5 years of experience closing mid-market SaaS deals.",b:["Exceeded annual quota by {p}% for {n} consecutive quarters","Closed ${k}K in new revenue through discovery calls and tailored demos in Salesforce","Grew a territory of {n} key accounts with upsell and cross-sell plays","Shortened the sales cycle by {n} days by standardizing proposal templates"]},
+"Finance / accounting":{t:"Financial Analyst",c:"Harbor Group",d:"B.Com., Accounting",s:"Financial analyst with 4 years of experience in budgeting, forecasting and month-end reporting.",b:["Built a rolling forecast model in Excel that improved accuracy by {p}%","Closed month-end books {n} days faster by automating reconciliations","Analyzed variances across ${k}K in operating spend and flagged savings of {p}%","Prepared monthly P&L and cash flow reports for the leadership team"]},
+"Project manager":{t:"Project Manager",c:"Axis Systems",d:"B.Eng., Industrial Engineering",s:"PMP-certified project manager with 7 years of experience delivering software and operations projects on time.",b:["Delivered {n} cross-functional projects worth ${k}K on schedule and under budget","Cut delivery risk by {p}% with weekly risk reviews and stakeholder updates","Managed backlogs in Jira for teams of {n} using Agile and Scrum practices","Reduced vendor costs by {p}% through renegotiated contracts"]},
+"UX / UI designer":{t:"Product Designer",c:"Pixel & Co",d:"B.Des., Interaction Design",s:"Product designer with 4 years of experience creating accessible interfaces for web and mobile apps.",b:["Redesigned onboarding in Figma and raised completion rate by {p}%","Ran usability tests with {n} users per sprint and shipped fixes within two weeks","Built a design system of {k}+ components that cut handoff time by {p}%","Improved WCAG accessibility across {n} key screens"]},
+"Customer support":{t:"Customer Support Specialist",c:"Helpdesk Pro",d:"B.A., Communications",s:"Support specialist with 3 years of experience resolving technical issues for SaaS customers.",b:["Resolved {k}+ tickets per month in Zendesk while keeping CSAT at 95%","Cut first response time by {p}% by building a macro and knowledge base library","Escalated {n} recurring bugs to engineering, reducing repeat tickets by {p}%","Trained {n} new agents on troubleshooting and de-escalation"]},
+"Nursing / healthcare":{t:"Registered Nurse",c:"St. Mary Hospital",d:"B.S.N., Nursing",s:"BLS and ACLS certified RN with 5 years of experience in medical-surgical and telemetry care.",b:["Delivered patient care for {n} patients per shift on a {k}-bed telemetry unit","Documented assessments and medication administration in Epic with zero charting errors","Reduced patient falls by {p}% by leading a unit hourly-rounding initiative","Precepted {n} new graduate nurses on infection control and triage"]}
+};
+const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const roll=s=>s.replace(/\{p\}/g,()=>rand(12,60)).replace(/\{n\}/g,()=>rand(3,12)).replace(/\{k\}/g,()=>rand(10,90));
+let role=Object.keys(EX)[0],ST=null,tpl="classic";
+$("tpl").innerHTML=Object.entries(TEMPLATES).map(([k,v])=>"<option value='"+k+"'>"+v[0]+"</option>").join("");
+$("rl").innerHTML=Object.keys(EX).map(r=>"<button class='rb' data-r='"+r+"'>"+r+"</button>").join("");
+function gen(){
+  const e=EX[role];
+  ST={name:"Jordan Lee",title:e.t,email:"jordan.lee@email.com",phone:"+1 555 010 4477",loc:"Chicago, IL",links:"linkedin.com/in/jordanlee",summary:e.s,
+    exp:[{role:e.t,co:e.c,dates:"Mar 2021 – Present",bullets:e.b.map(roll).join("\n")}],edu:[{school:"State University",deg:e.d,dates:"2016 – 2020"}],
+    skills:ROLES[role].k.slice(0,10).map(k=>nice(L(k))).join(", ")};
+  show();
+}
+function show(){
+  $("pv").innerHTML=renderResume(ST,tpl);
+  document.querySelectorAll(".rb").forEach(b=>b.classList.toggle("on",b.dataset.r===role));
+}
+$("rl").onclick=e=>{const b=e.target.closest("[data-r]");if(b){role=b.dataset.r;gen()}};
+$("tpl").onchange=()=>{tpl=$("tpl").value;show()};
+$("gen").onclick=gen;
+$("use").onclick=()=>{ST.template=tpl;try{localStorage.setItem("cvscan_resume",JSON.stringify(ST))}catch(e){}location.href="builder.html"};
+$("copy").onclick=()=>{const t=ST.exp[0].bullets.split("\n").map(x=>"- "+x).join("\n");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Bullets copied")).catch(()=>toast("Couldn't copy. Select the text instead."))};
+gen();
+</script>
+</body>
+</html>
