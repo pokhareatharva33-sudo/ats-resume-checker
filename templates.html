@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<title>CVScan – Resume Templates</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="inner">
+<header id="hdr"></header>
+<div class="wrap title pg"><div class="tag">RESUME TEMPLATES</div><h1>Pick a layout<span class="serif">Single-column and ATS-friendly</span></h1></div>
+<div class="wrap tgrid" id="tg"></div>
+<footer id="ftr"></footer>
+<script src="data.js"></script><script src="nav.js"></script><script src="resume.js"></script>
+<script>
+const tg=document.getElementById("tg");
+tg.innerHTML=Object.entries(TEMPLATES).map(([k,v])=>'<div class="glass"><div class="tpv"><div>'+renderResume(SAMPLE,k)+'</div></div><h3 style="margin:0 0 4px;font:700 1.3rem Georgia,serif">'+v[0]+'</h3><p style="margin:0 0 14px;color:var(--muted)">'+v[1]+'</p><a class="btn" href="builder.html?t='+k+'">Use this template</a></div>').join("");
+const fit=()=>document.querySelectorAll(".tpv").forEach(c=>{c.firstElementChild.style.transform="scale("+c.clientWidth/800+")"});
+fit();addEventListener("resize",fit);
+</script>
+</body>
+</html>
