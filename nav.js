@@ -1,5 +1,5 @@
 (function(){
-const MENUS={Resume:[["Tools",[["AI Resume Builder","Helps you land interviews","builder.html"],["Resume Checker","Is your resume good enough?","index.html"],["Resume Templates","Free resume layouts","templates.html"],["Resume Examples","Generate or explore","examples.html"]]],["Learning",[["How to write a resume"],["Choosing a resume format"],["Writing a resume summary"],["Fit your experience on one page"]]]],Pricing:null};
+const MENUS={Resume:[["Tools",[["AI Resume Builder","Helps you land interviews","builder.html"],["Resume Checker","Is your resume good enough?","index.html"],["Resume Templates","Free resume layouts","templates.html"],["Resume Examples","Generate or explore","examples.html"]]],["Learning",[["How to write a resume","","how-to-write-a-resume.html"],["Choosing a resume format","","choosing-a-resume-format.html"],["Writing a resume summary","","writing-a-resume-summary.html"],["Fit your experience on one page","","one-page-resume.html"]]]],Pricing:null};
 const t=document.createElement("div");t.id="toast";document.body.append(t);
 window.toast=m=>{t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2200)};
 function closeMenus(){document.querySelectorAll(".menu").forEach(m=>m.classList.remove("open"));document.querySelectorAll(".nb").forEach(b=>b.removeAttribute("aria-expanded"))}
@@ -23,7 +23,7 @@ if(hd){
   hd.querySelectorAll("[data-soon]").forEach(b=>b.onclick=()=>toast(b.dataset.soon+" is coming soon"));
 }
 const ft=document.getElementById("ftr");
-if(ft)ft.innerHTML='<div class="wrap">© CVScan · <a href="index.html">Resume Checker</a> · <a href="builder.html">Resume Builder</a> · <a href="templates.html">Templates</a> · <a href="examples.html">Examples</a><br>Scores come from simple rule-based checks and are a guide, not a guarantee.</div>';
+if(ft)ft.innerHTML='<div class="wrap">© CVScan · <a href="index.html">Resume Checker</a> · <a href="builder.html">Resume Builder</a> · <a href="templates.html">Templates</a> · <a href="examples.html">Examples</a> · <a href="how-to-write-a-resume.html">Learn</a><br>Scores come from simple rule-based checks and are a guide, not a guarantee.</div>';
 document.addEventListener("click",closeMenus);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenus()});
 })();
