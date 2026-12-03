@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<title>CVScan – Resume Builder</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="inner">
+<header id="hdr"></header>
+<div class="wrap title pg noprint"><div class="tag">RESUME BUILDER</div><h1>Build your resume<span class="serif">Watch it update as you type</span></h1></div>
+<div class="wrap">
+<div class="glass tbar noprint">
+<label for="tpl" class="priv">Template</label><select id="tpl" style="width:auto"></select>
+<button class="btn" data-act="pdf">Download PDF</button><button class="btn out" data-act="check">Check ATS score</button>
+<button class="btn out" data-act="sample">Load sample</button><button class="btn out" data-act="blank">Start blank</button>
+<span class="priv" style="flex-basis:100%">Download PDF opens your browser's print dialog. Choose “Save as PDF”. Your resume is saved in this browser only.</span>
+</div>
+<div class="layout">
+<div class="formcol f noprint">
+<div class="glass"><h3>Personal details</h3>
+<div class="g2"><input data-k="name" placeholder="Full name" aria-label="Full name"><input data-k="title" placeholder="Job title" aria-label="Job title"></div>
+<div class="g2"><input data-k="email" placeholder="Email" aria-label="Email"><input data-k="phone" placeholder="Phone" aria-label="Phone"></div>
+<div class="g2"><input data-k="loc" placeholder="City, Country" aria-label="Location"><input data-k="links" placeholder="linkedin.com/in/you" aria-label="Links"></div></div>
+<div class="glass"><h3>Summary</h3><textarea data-k="summary" placeholder="2–3 sentences: your role, years of experience, and your strongest skills"></textarea></div>
+<div class="glass"><h3>Experience</h3><div id="expL"></div><button class="btn out sm" data-act="add-exp">+ Add experience</button></div>
+<div class="glass"><h3>Education</h3><div id="eduL"></div><button class="btn out sm" data-act="add-edu">+ Add education</button></div>
+<div class="glass"><h3>Skills</h3><textarea data-k="skills" placeholder="Comma-separated: Python, SQL, Excel"></textarea>
+<label for="trole" class="priv">Target role (for keyword ideas)</label><select id="trole"></select><div id="kw"></div></div>
+</div>
+<div class="prevcol"><div id="pv"></div></div>
+</div></div>
+<footer id="ftr" class="noprint"></footer>
+<script src="data.js"></script><script src="nav.js"></script><script src="resume.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const KEY="cvscan_resume",clone=o=>JSON.parse(JSON.stringify(o)),L=t=>t.split("|")[0];
+let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.exp)S=Object.assign(clone(SAMPLE),{template:"classic"});
+S.template=S.template||"classic";
+const tq=new URLSearchParams(location.search).get("t");if(tq&&TEMPLATES[tq])S.template=tq;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+$("tpl").innerHTML=Object.entries(TEMPLATES).map(([k,v])=>"<option value='"+k+"'>"+v[0]+"</option>").join("");
+$("trole").innerHTML="<option value=''>Choose a role</option>"+Object.keys(ROLES).map(r=>"<option>"+r+"</option>").join("");
+const FIX=[[/^(was |were )?(responsible for|in charge of)\s+/i,"Led "],[/^(helped|assisted)( with| in| to)?\s+/i,"Supported "],[/^worked (on|with)\s+/i,"Built "],[/^duties included\s+/i,"Handled "],[/^tasked with\s+/i,"Delivered "]];
+const improve=t=>String(t||"").split("\n").map(l=>{let m=l.replace(/^\s*[-•*▪]\s*/,"").trim();FIX.forEach(([r,v])=>{m=m.replace(r,v)});return m.charAt(0).toUpperCase()+m.slice(1)}).join("\n");
+function hints(i){
+  const el=$("h"+i);if(!el)return;
+  const ls=String(S.exp[i].bullets||"").split("\n").map(x=>x.replace(/^\s*[-•*▪]\s*/,"").trim()).filter(Boolean);
+  const nn=ls.filter(x=>!/\d/.test(x)).length,wk=ls.filter(x=>/^(responsible for|was responsible|helped|assisted|worked (on|with)|duties included|tasked with)/i.test(x)).length,lg=ls.filter(x=>x.length>180).length,m=[];
+  if(!ls.length)m.push("Add 3–5 bullets that start with an action verb.");
+  if(nn)m.push(nn+" of "+ls.length+" bullets have no number. Add a metric like a %, amount or team size.");
+  if(wk)m.push(wk+" bullet(s) start with a weak phrase. Click “Improve wording”.");
+  if(lg)m.push(lg+" bullet(s) are very long. Keep them under two lines.");
+  if(ls.length&&!m.length)m.push("Looks strong: every bullet has a number and a clear opener.");
+  el.innerHTML=m.map(x=>"<div>• "+E(x)+"</div>").join("");
+}
+function kws(){
+  const role=$("trole").value,box=$("kw");
+  if(!role){box.innerHTML="<span class='priv'>Pick a role to see keywords recruiters search for.</span>";return}
+  const t=resumeText(S).toLowerCase(),k=ROLES[role].k,miss=k.filter(x=>!has(t,x));
+  box.innerHTML="<div class='priv'>"+(k.length-miss.length)+" of "+k.length+" common keywords found. Add only skills you really have:</div><div class='chips'>"+miss.slice(0,14).map(x=>"<button class='chip' data-skill='"+E(nice(L(x)))+"'>+ "+E(nice(L(x)))+"</button>").join("")+"</div>";
+}
+function lists(){
+  $("expL").innerHTML=S.exp.map((x,i)=>'<div class="glass" data-l="exp" data-i="'+i+'"><div class="g2"><input data-f="role" placeholder="Job title" value="'+E(x.role)+'"><input data-f="co" placeholder="Company" value="'+E(x.co)+'"></div><input data-f="dates" placeholder="Jan 2021 – Present" value="'+E(x.dates)+'"><textarea data-f="bullets" placeholder="One achievement per line">'+E(x.bullets)+'</textarea><div class="priv" id="h'+i+'"></div><div class="row"><button class="btn out sm" data-act="fix">Improve wording</button><button class="btn out sm" data-act="del">Remove</button></div></div>').join("");
+  $("eduL").innerHTML=S.edu.map((x,i)=>'<div class="glass" data-l="edu" data-i="'+i+'"><div class="g2"><input data-f="deg" placeholder="Degree" value="'+E(x.deg)+'"><input data-f="school" placeholder="School" value="'+E(x.school)+'"></div><input data-f="dates" placeholder="2015 – 2019" value="'+E(x.dates)+'"><button class="btn out sm" data-act="del">Remove</button></div>').join("");
+  S.exp.forEach((x,i)=>hints(i));
+}
+function update(){$("pv").innerHTML=renderResume(S,S.template);save();kws()}
+function init(){
+  document.querySelectorAll("[data-k]").forEach(i=>i.value=S[i.dataset.k]||"");
+  $("tpl").value=S.template;
+  const g=Object.entries(ROLES).find(([n,r])=>r.t.test((S.title||"").toLowerCase()));$("trole").value=g?g[0]:"";
+  lists();update();
+}
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.k)S[t.dataset.k]=t.value;
+  else if(t.dataset.f){const l=t.closest("[data-l]"),i=+l.dataset.i;S[l.dataset.l][i][t.dataset.f]=t.value;if(l.dataset.l==="exp"&&t.dataset.f==="bullets")hints(i)}
+  else return;
+  update();
+});
+$("tpl").onchange=()=>{S.template=$("tpl").value;update()};
+$("trole").onchange=kws;
+document.addEventListener("click",e=>{
+  const c=e.target.closest("[data-skill]");
+  if(c){S.skills=(S.skills?S.skills.replace(/[,\s]+$/,"")+", ":"")+c.dataset.skill;document.querySelector("[data-k=skills]").value=S.skills;update();return}
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const a=b.dataset.act,l=b.closest("[data-l]");
+  if(a==="fix"){const i=+l.dataset.i;S.exp[i].bullets=improve(S.exp[i].bullets);l.querySelector("[data-f=bullets]").value=S.exp[i].bullets;hints(i);update()}
+  else if(a==="del"){S[l.dataset.l].splice(+l.dataset.i,1);lists();update()}
+  else if(a==="add-exp"){S.exp.push({role:"",co:"",dates:"",bullets:""});lists();update()}
+  else if(a==="add-edu"){S.edu.push({school:"",deg:"",dates:""});lists();update()}
+  else if(a==="sample"){S=Object.assign(clone(SAMPLE),{template:S.template});init()}
+  else if(a==="blank"){if(confirm("Clear everything and start with a blank resume?")){S={template:S.template,name:"",title:"",email:"",phone:"",loc:"",links:"",summary:"",exp:[{role:"",co:"",dates:"",bullets:""}],edu:[{school:"",deg:"",dates:""}],skills:""};init()}}
+  else if(a==="pdf"){document.title=(S.name||"Resume")+" – Resume";window.print()}
+  else if(a==="check"){try{localStorage.setItem("cvscan_text",resumeText(S))}catch(x){}location.href="index.html#check"}
+});
+init();
+</script>
+</body>
+</html>
