@@ -13,7 +13,7 @@
 <div class="wrap exgrid">
 <div><div class="priv" style="margin-bottom:8px">Choose a role</div><div class="rl" id="rl"></div></div>
 <div>
-<div class="glass tbar" style="margin-bottom:16px"><label for="tpl" class="priv">Template</label><select id="tpl" style="width:auto"></select>
+<div class="glass tbar" style="margin-bottom:16px"><label for="tpl" class="priv">Template</label><select id="tpl" style="width:auto"></select><label for="acc" class="priv">Colour</label><select id="acc" style="width:auto"></select><label for="fnt" class="priv">Font</label><select id="fnt" style="width:auto"></select>
 <button class="btn" id="gen">Generate new example</button><button class="btn out" id="use">Use this in the builder</button><button class="btn out" id="copy">Copy bullets</button></div>
 <div id="pv"></div>
 <div class="glass" style="margin-top:16px"><b>Why this example works</b><ul class="tips"><li>Every bullet starts with an action verb, not “responsible for”.</li><li>Each bullet includes a number: a percentage, amount or team size.</li><li>The skills line uses the exact keywords recruiters search for in this role.</li></ul>
@@ -33,12 +33,18 @@ const EX={
 "Project manager":{t:"Project Manager",c:"Axis Systems",d:"B.Eng., Industrial Engineering",s:"PMP-certified project manager with 7 years of experience delivering software and operations projects on time.",b:["Delivered {n} cross-functional projects worth ${k}K on schedule and under budget","Cut delivery risk by {p}% with weekly risk reviews and stakeholder updates","Managed backlogs in Jira for teams of {n} using Agile and Scrum practices","Reduced vendor costs by {p}% through renegotiated contracts"]},
 "UX / UI designer":{t:"Product Designer",c:"Pixel & Co",d:"B.Des., Interaction Design",s:"Product designer with 4 years of experience creating accessible interfaces for web and mobile apps.",b:["Redesigned onboarding in Figma and raised completion rate by {p}%","Ran usability tests with {n} users per sprint and shipped fixes within two weeks","Built a design system of {k}+ components that cut handoff time by {p}%","Improved WCAG accessibility across {n} key screens"]},
 "Customer support":{t:"Customer Support Specialist",c:"Helpdesk Pro",d:"B.A., Communications",s:"Support specialist with 3 years of experience resolving technical issues for SaaS customers.",b:["Resolved {k}+ tickets per month in Zendesk while keeping CSAT at 95%","Cut first response time by {p}% by building a macro and knowledge base library","Escalated {n} recurring bugs to engineering, reducing repeat tickets by {p}%","Trained {n} new agents on troubleshooting and de-escalation"]},
+"Frontend developer":{t:"Frontend Developer",c:"Pixelcraft",d:"B.Tech, Computer Science",s:"Frontend developer with 4 years of experience building fast, accessible React apps for e-commerce.",b:["Built React and TypeScript storefront features used by {k}K shoppers per month","Cut page load time by {p}% with code splitting and image optimization","Raised accessibility to WCAG AA across {n} key flows, reducing support tickets by {p}%","Mentored {n} developers through code review and a shared component library"]},
+"DevOps / cloud engineer":{t:"DevOps Engineer",c:"Nimbus Cloud",d:"B.E., Information Technology",s:"DevOps engineer with 5 years of experience automating cloud infrastructure and deployments on AWS.",b:["Provisioned AWS infrastructure with Terraform, cutting environment setup from {n} days to hours","Built CI/CD pipelines in GitHub Actions and Docker that reduced deploy time by {p}%","Improved uptime to 99.9% with Prometheus and Grafana monitoring across {n} services","Reduced cloud costs by {p}% through right-sizing and autoscaling on Kubernetes"]},
+"Human resources":{t:"HR Business Partner",c:"Talentree",d:"MBA, Human Resources",s:"HR professional with 6 years of experience in recruitment, onboarding and employee engagement.",b:["Filled {k}+ roles per year and shortened time to hire by {p}%","Redesigned onboarding for {n} new joiners a month, raising 90-day retention by {p}%","Ran engagement surveys and action plans that lifted participation to {p}%","Managed payroll and benefits for {k}0+ employees in the HRIS with zero compliance findings"]},
+"Operations / supply chain":{t:"Operations Manager",c:"Meridian Logistics",d:"B.B.A., Supply Chain Management",s:"Operations manager with 7 years of experience improving warehouse and supplier performance.",b:["Cut order fulfillment time by {p}% by redesigning warehouse picking in SAP","Reduced inventory costs by ${k}K through demand planning and forecasting","Led Lean and Six Sigma projects that lowered defects by {p}%","Managed {n} vendors and renegotiated contracts to save {p}%"]},
 "Nursing / healthcare":{t:"Registered Nurse",c:"St. Mary Hospital",d:"B.S.N., Nursing",s:"BLS and ACLS certified RN with 5 years of experience in medical-surgical and telemetry care.",b:["Delivered patient care for {n} patients per shift on a {k}-bed telemetry unit","Documented assessments and medication administration in Epic with zero charting errors","Reduced patient falls by {p}% by leading a unit hourly-rounding initiative","Precepted {n} new graduate nurses on infection control and triage"]}
 };
 const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
 const roll=s=>s.replace(/\{p\}/g,()=>rand(12,60)).replace(/\{n\}/g,()=>rand(3,12)).replace(/\{k\}/g,()=>rand(10,90));
 let role=Object.keys(EX)[0],ST=null,tpl="classic";
 $("tpl").innerHTML=Object.entries(TEMPLATES).map(([k,v])=>"<option value='"+k+"'>"+v[0]+"</option>").join("");
+$("acc").innerHTML="<option value=''>Template default</option>"+ACCENTS.map(a=>"<option value='"+a[1]+"'>"+a[0]+"</option>").join("");
+$("fnt").innerHTML="<option value=''>Template default</option>"+Object.entries(FONTS).map(([k,v])=>"<option value='"+k+"'>"+v[0]+"</option>").join("");
 $("rl").innerHTML=Object.keys(EX).map(r=>"<button class='rb' data-r='"+r+"'>"+r+"</button>").join("");
 function gen(){
   const e=EX[role];
@@ -48,11 +54,12 @@ function gen(){
   show();
 }
 function show(){
+  ST.accent=$("acc").value;ST.font=$("fnt").value;
   $("pv").innerHTML=renderResume(ST,tpl);
   document.querySelectorAll(".rb").forEach(b=>b.classList.toggle("on",b.dataset.r===role));
 }
 $("rl").onclick=e=>{const b=e.target.closest("[data-r]");if(b){role=b.dataset.r;gen()}};
-$("tpl").onchange=()=>{tpl=$("tpl").value;show()};
+$("tpl").onchange=()=>{tpl=$("tpl").value;show()};$("acc").onchange=show;$("fnt").onchange=show;
 $("gen").onclick=gen;
 $("use").onclick=()=>{ST.template=tpl;try{localStorage.setItem("cvscan_resume",JSON.stringify(ST))}catch(e){}location.href="builder.html"};
 $("copy").onclick=()=>{const t=ST.exp[0].bullets.split("\n").map(x=>"- "+x).join("\n");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Bullets copied")).catch(()=>toast("Couldn't copy. Select the text instead."))};
