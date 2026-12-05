@@ -1,20 +1,16 @@
 /* account.js: optional sign-in + saved resumes via Supabase. Loaded by nav.js on every page.
    Does nothing (and shows nothing) until config.js has real Supabase values. */
 (function(){
+if(window.CV)return;
 const SB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.8/dist/umd/supabase.js";
 const load=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s)});
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const say=m=>window.toast?window.toast(m):alert(m);
-const CV=window.CV={configured:false,user:null};let sb=null,dlg=null;
+const CV=window.CV={configured:false,user:null,state:"loading"};let sb=null,dlg=null;
 const css=document.createElement("style");css.textContent='#cvdlg{border:1px solid rgba(255,255,255,.9);border-radius:16px;padding:26px;max-width:460px;width:calc(100% - 32px);background:rgba(255,255,255,.97);box-shadow:0 24px 60px rgba(40,110,200,.25);color:var(--ink,#111);font:16px/1.5 system-ui,sans-serif}#cvdlg::backdrop{background:rgba(20,30,50,.35);backdrop-filter:blur(3px)}#cvdlg h3{font:700 1.25rem Georgia,serif;margin:0 0 8px}#cvdlg p{margin:0 0 6px;color:var(--muted,#5f6368)}#cvdlg input{width:100%;padding:11px;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit;margin:12px 0}#cvdlg .cvx{position:absolute;right:12px;top:6px;border:0;background:none;font-size:1.7rem;line-height:1;cursor:pointer;color:inherit}.cvrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line,#e1e1e4)}.cvrow small{display:block;color:var(--muted,#5f6368)}.cvrow div:last-child{display:flex;gap:6px;flex-shrink:0}#cvmsg{min-height:1.4em;font-weight:600;margin-top:8px}';document.head.append(css);
 function view(html){if(!dlg){dlg=document.createElement("dialog");dlg.id="cvdlg";dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});document.body.append(dlg)}dlg.innerHTML='<button class="cvx" aria-label="Close">×</button>'+html;dlg.querySelector(".cvx").onclick=()=>dlg.close();if(!dlg.open)dlg.showModal();return dlg}
-function signin(msg){
-  const d=view('<h3>Sign in to save your resumes</h3><p>'+esc(msg||"We email you a one-time link. No password needed.")+'</p><input type="email" id="cvem" placeholder="you@email.com" autocomplete="email" aria-label="Email"><button class="btn" id="cvgo" style="width:100%">Email me a sign-in link</button><div id="cvmsg" role="status"></div>');
-  const go=async()=>{const em=d.querySelector("#cvem").value.trim(),m=d.querySelector("#cvmsg");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){m.textContent="Enter a valid email address.";return}
-    m.textContent="Sending…";const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.href.split("#")[0]}});
-    m.textContent=error?"Couldn't send: "+error.message:"Check your inbox for the link, then come back to this page."};
-  d.querySelector("#cvgo").onclick=go;d.querySelector("#cvem").onkeydown=e=>{if(e.key==="Enter")go()};d.querySelector("#cvem").focus();
-}
+function goLogin(){const p=location.pathname.split("/").pop()||"index.html";location.href="login.html?next="+encodeURIComponent(p)}
+const signin=goLogin;
 async function mine(){
   const d=view('<h3>My resumes</h3><p>Signed in as '+esc(CV.user.email)+'</p><div id="cvlist">Loading…</div><div class="row" style="margin-top:14px"><button class="btn out sm" id="cvout">Sign out</button></div>');
   d.querySelector("#cvout").onclick=async()=>{await sb.auth.signOut();dlg.close();say("Signed out")};
@@ -29,6 +25,16 @@ async function mine(){
       try{if(localStorage.getItem("cvscan_resume_id")===x.dataset.d)localStorage.removeItem("cvscan_resume_id")}catch(_){}mine()}
   };
 }
+const GATE="#pick,#pgo,#fixbtn,[data-act=pdf],[data-act=docx],[data-act=check],[data-act=save],[data-act=mine]";
+function gate(e){
+  if(CV.state==="off"||CV.user)return;
+  if(e.type==="click"&&!(e.target.closest&&e.target.closest(GATE)))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(CV.state==="loading"){say("One moment, loading…");return}
+  try{const t=document.getElementById("ptxt");if(t&&t.value)sessionStorage.setItem("cv_paste",t.value)}catch(_){}
+  goLogin();
+}
+document.addEventListener("click",gate,true);document.addEventListener("drop",gate,true);
 CV.open=msg=>CV.configured?(CV.user?mine():signin(msg)):say("Sign in is coming soon");
 CV.mine=()=>CV.user?mine():signin("Sign in to see your saved resumes.");
 CV.save=async S=>{
@@ -44,16 +50,17 @@ CV.save=async S=>{
 function setUser(u){
   CV.user=u||null;const b=document.getElementById("signin");
   if(b)b.textContent=CV.user?(CV.user.email||"Account").split("@")[0].slice(0,14):"Sign In";
-  if(dlg&&dlg.open){CV.user?mine():signin()}
+  if(dlg&&dlg.open&&CV.user)mine()
 }
 CV.ready=(async()=>{
-  try{await load("config.js")}catch(e){return}
-  const c=window.CVSCAN_CONFIG||{};if(!/^https:\/\//.test(c.SUPABASE_URL||"")||!c.SUPABASE_ANON_KEY)return;
-  try{await load(SB)}catch(e){return}
-  sb=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY);CV.configured=true;
+  try{await load("config.js")}catch(e){CV.state="off";return}
+  const c=window.CVSCAN_CONFIG||{};if(!/^https:\/\//.test(c.SUPABASE_URL||"")||!c.SUPABASE_ANON_KEY){CV.state="off";return}
+  try{await load(SB)}catch(e){CV.state="off";return}
+  sb=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY);CV.configured=true;CV.sb=sb;CV.state="on";
   const b=document.getElementById("signin");if(b){b.removeAttribute("data-soon");b.onclick=e=>{e.stopPropagation();CV.open()}}
   document.querySelectorAll("[data-needs-account]").forEach(x=>x.hidden=false);
   const {data}=await sb.auth.getSession();setUser(data.session&&data.session.user);
+  if(CV.user)try{const p=sessionStorage.getItem("cv_paste"),t=document.getElementById("ptxt");if(p&&t){t.value=p;const bx=document.getElementById("paste");if(bx)bx.style.display="block";sessionStorage.removeItem("cv_paste")}}catch(_){}
   sb.auth.onAuthStateChange((_e,s)=>setUser(s&&s.user));
 })();
 })();
