@@ -17,6 +17,7 @@
 <button class="btn out" data-act="sample">Load sample</button><button class="btn out" data-act="blank">Start blank</button>
 <span class="priv" style="flex-basis:100%">Download PDF opens your browser's print dialog. Choose “Save as PDF”. Your resume is saved in this browser only.</span>
 </div>
+<div class="glass noprint" id="fixp" hidden style="margin-top:16px"></div>
 <div class="layout">
 <div class="formcol f noprint">
 <div class="glass"><h3>Personal details</h3>
@@ -98,6 +99,16 @@ document.addEventListener("click",e=>{
   else if(a==="check"){try{localStorage.setItem("cvscan_text",resumeText(S))}catch(x){}location.href="index.html#check"}
 });
 init();
+(()=>{
+  let F=null;try{F=JSON.parse(localStorage.getItem("cvscan_fix"));localStorage.removeItem("cvscan_fix")}catch(e){}
+  if(!F||!F.issues)return;
+  const p=$("fixp"),first=t=>E(String(t).split(/(?<=[.!?])\s/)[0]);
+  p.innerHTML="<h3 style=\"margin:0 0 6px;font:700 1.15rem Georgia,serif\">Your fix list <span class='pill "+(F.score>=80?"p-ok":F.score>=60?"p-warn":"p-bad")+"'>"+F.score+"/100</span></h3><p class='priv'>We loaded your resume below. Work through these, then press “Check ATS score” again.</p>"+
+    (F.issues.length?"<ul style='margin:8px 0;padding-left:18px'>"+F.issues.map(i=>"<li style='margin:6px 0'><span class='pill "+(i.st==="bad"?"p-bad":"p-warn")+"'>"+(i.st==="bad"?"Fix":"Improve")+"</span> <b>"+E(i.name)+"</b>: "+first(i.msg)+"</li>").join("")+"</ul>":"<p>No issues found. Nice work.</p>")+
+    (F.notes&&F.notes.length?"<p class='priv'>"+F.notes.map(E).join(" ")+"</p>":"")+
+    "<div class='row'><button class='btn out sm' id='fixx'>Dismiss</button></div>";
+  p.hidden=false;$("fixx").onclick=()=>{p.hidden=true};
+})();
 </script>
 </body>
 </html>
