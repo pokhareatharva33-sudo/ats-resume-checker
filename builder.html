@@ -13,7 +13,8 @@
 <div class="wrap">
 <div class="glass tbar noprint">
 <label for="tpl" class="priv">Template</label><select id="tpl" style="width:auto"></select>
-<button class="btn" data-act="pdf">Download PDF</button><button class="btn out" data-act="check">Check ATS score</button>
+<label for="acc" class="priv">Colour</label><select id="acc" style="width:auto"></select><label for="fnt" class="priv">Font</label><select id="fnt" style="width:auto"></select>
+<button class="btn" data-act="pdf">Download PDF</button><button class="btn" data-act="docx">Download Word</button><button class="btn out" data-act="check">Check ATS score</button>
 <button class="btn out" data-act="sample">Load sample</button><button class="btn out" data-act="blank">Start blank</button>
 <span class="priv" style="flex-basis:100%">Download PDF opens your browser's print dialog. Choose “Save as PDF”. Your resume is saved in this browser only.</span>
 </div>
@@ -33,7 +34,7 @@
 <div class="prevcol"><div id="pv"></div></div>
 </div></div>
 <footer id="ftr" class="noprint"></footer>
-<script src="data.js"></script><script src="nav.js"></script><script src="resume.js"></script>
+<script src="data.js"></script><script src="nav.js"></script><script src="resume.js"></script><script src="docx.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY="cvscan_resume",clone=o=>JSON.parse(JSON.stringify(o)),L=t=>t.split("|")[0];
@@ -43,6 +44,8 @@ S.template=S.template||"classic";
 const tq=new URLSearchParams(location.search).get("t");if(tq&&TEMPLATES[tq])S.template=tq;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 $("tpl").innerHTML=Object.entries(TEMPLATES).map(([k,v])=>"<option value='"+k+"'>"+v[0]+"</option>").join("");
+$("acc").innerHTML="<option value=''>Template default</option>"+ACCENTS.map(a=>"<option value='"+a[1]+"'>"+a[0]+"</option>").join("");
+$("fnt").innerHTML="<option value=''>Template default</option>"+Object.entries(FONTS).map(([k,v])=>"<option value='"+k+"'>"+v[0]+"</option>").join("");
 $("trole").innerHTML="<option value=''>Choose a role</option>"+Object.keys(ROLES).map(r=>"<option>"+r+"</option>").join("");
 const FIX=[[/^(was |were )?(responsible for|in charge of)\s+/i,"Led "],[/^(helped|assisted)( with| in| to)?\s+/i,"Supported "],[/^worked (on|with)\s+/i,"Built "],[/^duties included\s+/i,"Handled "],[/^tasked with\s+/i,"Delivered "]];
 const improve=t=>String(t||"").split("\n").map(l=>{let m=l.replace(/^\s*[-•*▪]\s*/,"").trim();FIX.forEach(([r,v])=>{m=m.replace(r,v)});return m.charAt(0).toUpperCase()+m.slice(1)}).join("\n");
@@ -71,7 +74,7 @@ function lists(){
 function update(){$("pv").innerHTML=renderResume(S,S.template);save();kws()}
 function init(){
   document.querySelectorAll("[data-k]").forEach(i=>i.value=S[i.dataset.k]||"");
-  $("tpl").value=S.template;
+  $("tpl").value=S.template;$("acc").value=S.accent||"";$("fnt").value=S.font||"";
   const g=Object.entries(ROLES).find(([n,r])=>r.t.test((S.title||"").toLowerCase()));$("trole").value=g?g[0]:"";
   lists();update();
 }
@@ -83,6 +86,7 @@ document.addEventListener("input",e=>{
   update();
 });
 $("tpl").onchange=()=>{S.template=$("tpl").value;update()};
+$("acc").onchange=()=>{S.accent=$("acc").value;update()};$("fnt").onchange=()=>{S.font=$("fnt").value;update()};
 $("trole").onchange=kws;
 document.addEventListener("click",e=>{
   const c=e.target.closest("[data-skill]");
@@ -93,8 +97,9 @@ document.addEventListener("click",e=>{
   else if(a==="del"){S[l.dataset.l].splice(+l.dataset.i,1);lists();update()}
   else if(a==="add-exp"){S.exp.push({role:"",co:"",dates:"",bullets:""});lists();update()}
   else if(a==="add-edu"){S.edu.push({school:"",deg:"",dates:""});lists();update()}
-  else if(a==="sample"){S=Object.assign(clone(SAMPLE),{template:S.template});init()}
-  else if(a==="blank"){if(confirm("Clear everything and start with a blank resume?")){S={template:S.template,name:"",title:"",email:"",phone:"",loc:"",links:"",summary:"",exp:[{role:"",co:"",dates:"",bullets:""}],edu:[{school:"",deg:"",dates:""}],skills:""};init()}}
+  else if(a==="sample"){S=Object.assign(clone(SAMPLE),{template:S.template,accent:S.accent,font:S.font});init()}
+  else if(a==="blank"){if(confirm("Clear everything and start with a blank resume?")){S={template:S.template,accent:S.accent,font:S.font,name:"",title:"",email:"",phone:"",loc:"",links:"",summary:"",exp:[{role:"",co:"",dates:"",bullets:""}],edu:[{school:"",deg:"",dates:""}],skills:""};init()}}
+  else if(a==="docx"){const u=URL.createObjectURL(makeDocx(S,S.template,navigator.language)),k=document.createElement("a");k.href=u;k.download=((S.name||"Resume").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_")||"Resume")+"_Resume.docx";document.body.append(k);k.click();k.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
   else if(a==="pdf"){document.title=(S.name||"Resume")+" – Resume";window.print()}
   else if(a==="check"){try{localStorage.setItem("cvscan_text",resumeText(S))}catch(x){}location.href="index.html#check"}
 });
