@@ -1,0 +1,59 @@
+/* account.js: optional sign-in + saved resumes via Supabase. Loaded by nav.js on every page.
+   Does nothing (and shows nothing) until config.js has real Supabase values. */
+(function(){
+const SB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.8/dist/umd/supabase.js";
+const load=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.append(s)});
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const say=m=>window.toast?window.toast(m):alert(m);
+const CV=window.CV={configured:false,user:null};let sb=null,dlg=null;
+const css=document.createElement("style");css.textContent='#cvdlg{border:1px solid rgba(255,255,255,.9);border-radius:16px;padding:26px;max-width:460px;width:calc(100% - 32px);background:rgba(255,255,255,.97);box-shadow:0 24px 60px rgba(40,110,200,.25);color:var(--ink,#111);font:16px/1.5 system-ui,sans-serif}#cvdlg::backdrop{background:rgba(20,30,50,.35);backdrop-filter:blur(3px)}#cvdlg h3{font:700 1.25rem Georgia,serif;margin:0 0 8px}#cvdlg p{margin:0 0 6px;color:var(--muted,#5f6368)}#cvdlg input{width:100%;padding:11px;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit;margin:12px 0}#cvdlg .cvx{position:absolute;right:12px;top:6px;border:0;background:none;font-size:1.7rem;line-height:1;cursor:pointer;color:inherit}.cvrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line,#e1e1e4)}.cvrow small{display:block;color:var(--muted,#5f6368)}.cvrow div:last-child{display:flex;gap:6px;flex-shrink:0}#cvmsg{min-height:1.4em;font-weight:600;margin-top:8px}';document.head.append(css);
+function view(html){if(!dlg){dlg=document.createElement("dialog");dlg.id="cvdlg";dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});document.body.append(dlg)}dlg.innerHTML='<button class="cvx" aria-label="Close">×</button>'+html;dlg.querySelector(".cvx").onclick=()=>dlg.close();if(!dlg.open)dlg.showModal();return dlg}
+function signin(msg){
+  const d=view('<h3>Sign in to save your resumes</h3><p>'+esc(msg||"We email you a one-time link. No password needed.")+'</p><input type="email" id="cvem" placeholder="you@email.com" autocomplete="email" aria-label="Email"><button class="btn" id="cvgo" style="width:100%">Email me a sign-in link</button><div id="cvmsg" role="status"></div>');
+  const go=async()=>{const em=d.querySelector("#cvem").value.trim(),m=d.querySelector("#cvmsg");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){m.textContent="Enter a valid email address.";return}
+    m.textContent="Sending…";const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.href.split("#")[0]}});
+    m.textContent=error?"Couldn't send: "+error.message:"Check your inbox for the link, then come back to this page."};
+  d.querySelector("#cvgo").onclick=go;d.querySelector("#cvem").onkeydown=e=>{if(e.key==="Enter")go()};d.querySelector("#cvem").focus();
+}
+async function mine(){
+  const d=view('<h3>My resumes</h3><p>Signed in as '+esc(CV.user.email)+'</p><div id="cvlist">Loading…</div><div class="row" style="margin-top:14px"><button class="btn out sm" id="cvout">Sign out</button></div>');
+  d.querySelector("#cvout").onclick=async()=>{await sb.auth.signOut();dlg.close();say("Signed out")};
+  const {data,error}=await sb.from("resumes").select("id,name,updated_at").order("updated_at",{ascending:false}),box=d.querySelector("#cvlist");
+  if(error){box.textContent="Couldn't load: "+error.message;return}
+  box.innerHTML=data.length?data.map(r=>'<div class="cvrow"><div><b>'+esc(r.name)+'</b><small>Saved '+esc(new Date(r.updated_at).toLocaleDateString())+'</small></div><div><button class="btn sm" data-o="'+esc(r.id)+'">Open</button><button class="btn out sm" data-d="'+esc(r.id)+'">Delete</button></div></div>').join(""):'<p>Nothing saved yet. Use “Save to account” in the builder.</p>';
+  box.onclick=async e=>{
+    const o=e.target.closest("[data-o]"),x=e.target.closest("[data-d]");
+    if(o){const {data:r,error:er}=await sb.from("resumes").select("data").eq("id",o.dataset.o).single();if(er){say("Couldn't open: "+er.message);return}
+      try{localStorage.setItem("cvscan_resume",JSON.stringify(r.data));localStorage.setItem("cvscan_resume_id",o.dataset.o)}catch(_){}location.href="builder.html"}
+    if(x&&confirm("Delete this saved resume?")){const {error:er}=await sb.from("resumes").delete().eq("id",x.dataset.d);if(er){say("Couldn't delete: "+er.message);return}
+      try{if(localStorage.getItem("cvscan_resume_id")===x.dataset.d)localStorage.removeItem("cvscan_resume_id")}catch(_){}mine()}
+  };
+}
+CV.open=msg=>CV.configured?(CV.user?mine():signin(msg)):say("Sign in is coming soon");
+CV.mine=()=>CV.user?mine():signin("Sign in to see your saved resumes.");
+CV.save=async S=>{
+  if(!CV.configured)return say("Accounts aren't set up yet");
+  if(!CV.user)return signin("Sign in to save this resume to your account.");
+  const name=(S.name||"Untitled resume")+(S.title?" – "+S.title:"");let id=null;try{id=localStorage.getItem("cvscan_resume_id")}catch(_){}
+  try{
+    if(id){const {data,error}=await sb.from("resumes").update({name,data:S,updated_at:new Date().toISOString()}).eq("id",id).select("id");if(error)throw error;if(!data.length)id=null}
+    if(!id){const {data,error}=await sb.from("resumes").insert({name,data:S}).select("id").single();if(error)throw error;id=data.id;try{localStorage.setItem("cvscan_resume_id",id)}catch(_){}}
+    say("Saved to your account");
+  }catch(e){say("Couldn't save: "+(e.message||e))}
+};
+function setUser(u){
+  CV.user=u||null;const b=document.getElementById("signin");
+  if(b)b.textContent=CV.user?(CV.user.email||"Account").split("@")[0].slice(0,14):"Sign In";
+  if(dlg&&dlg.open){CV.user?mine():signin()}
+}
+CV.ready=(async()=>{
+  try{await load("config.js")}catch(e){return}
+  const c=window.CVSCAN_CONFIG||{};if(!/^https:\/\//.test(c.SUPABASE_URL||"")||!c.SUPABASE_ANON_KEY)return;
+  try{await load(SB)}catch(e){return}
+  sb=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY);CV.configured=true;
+  const b=document.getElementById("signin");if(b){b.removeAttribute("data-soon");b.onclick=e=>{e.stopPropagation();CV.open()}}
+  document.querySelectorAll("[data-needs-account]").forEach(x=>x.hidden=false);
+  const {data}=await sb.auth.getSession();setUser(data.session&&data.session.user);
+  sb.auth.onAuthStateChange((_e,s)=>setUser(s&&s.user));
+})();
+})();
