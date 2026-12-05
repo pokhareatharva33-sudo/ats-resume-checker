@@ -18,7 +18,7 @@
 <div id="drop">
 <p>Drop your resume here or choose a file.<br>PDF &amp; DOCX only. Max 2MB file size.</p>
 <button class="btn" id="pick">Upload Your Resume</button><input type="file" id="file" accept=".pdf,.docx" hidden>
-<div class="priv">🔒 Your file is read in your browser. Nothing is uploaded or stored.</div>
+<div class="priv">🔒 Your file is read in your browser and never uploaded.</div>
 <div style="margin-top:10px"><label for="role" class="priv">Target role: </label><select id="role"></select></div>
 <div style="margin-top:8px"><button class="linkbtn" id="tp">Paste text instead</button></div>
 <div id="paste"><textarea id="ptxt" placeholder="Paste your resume text"></textarea><div class="row"><button class="btn" id="pgo">Check pasted text</button></div></div>
@@ -27,7 +27,7 @@
 </div>
 <div class="mock" id="board">
 <div class="l"><b>Your Score</b><svg viewBox="0 0 120 70"><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/><path id="arc" d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--ok)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" style="opacity:0;transition:stroke-dashoffset .8s"/></svg><b id="score" style="color:var(--muted)">0/100</b>
-<div id="cats" style="text-align:left"><div class="mini"><span>Content</span><span class="pill p-none">–</span></div><div class="mini"><span>Sections</span><span class="pill p-none">–</span></div><div class="mini"><span>ATS Essentials</span><span class="pill p-none">–</span></div><div class="mini"><span>HR Red Flags</span><span class="pill p-none">–</span></div><div class="mini"><span>Discrimination</span><span class="pill p-none">–</span></div><div class="mini"><span>Keywords</span><span class="pill p-none">–</span></div></div></div>
+<div id="cats" style="text-align:left"><div class="mini"><span>Content</span><span class="pill p-none">–</span></div><div class="mini"><span>Sections</span><span class="pill p-none">–</span></div><div class="mini"><span>ATS Essentials</span><span class="pill p-none">–</span></div><div class="mini"><span>HR Red Flags</span><span class="pill p-none">–</span></div><div class="mini"><span>Discrimination</span><span class="pill p-none">–</span></div><div class="mini"><span>Keywords</span><span class="pill p-none">–</span></div></div><button class="btn" id="fixbtn" hidden style="width:100%;margin-top:18px;padding:13px">Fix my resume</button><div class="priv" id="fixnote" hidden style="margin-top:8px">Opens the AI Resume Builder with your resume loaded and your fix list.</div></div>
 <div class="r" id="detail"><h3 style="margin:0 0 14px;font-size:1.2rem">YOUR RESULTS</h3><p style="font-size:1.05rem;color:var(--muted);margin:0">Upload your resume or paste your text to see your score and exactly what to fix.</p></div>
 </div></div>
 </div>
@@ -37,6 +37,7 @@
 <footer id="ftr"></footer>
 
 <script src="data.js"></script>
+<script src="parse.js"></script>
 <script src="nav.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
@@ -53,6 +54,8 @@ const FAQ=[
 ["What is a good ATS score?","80 and above is strong. 60 to 79 is decent with fixes worth making. Below 60 usually means missing sections or hard-to-read formatting."],
 ["Can an ATS read PDFs?","Most can read text-based PDFs exported from Word or Google Docs. Scanned or image-only PDFs often cannot be read. If this tool can't read your file, an ATS probably can't either."],
 ["Can an ATS read a resume with columns, icons or charts?","Often not reliably. Columns can scramble reading order, and icons or charts are usually skipped. A single-column layout with plain text is the safest."],
+["Does the checker score any document?","No. It only scores resumes. If a file looks like a cover letter, job description, invoice or other document, we tell you instead of giving a meaningless score."],
+["What does Fix my resume do?","After a check, it opens the AI Resume Builder with your resume text filled in, your dates reformatted to one style, and your fix list on top, so you can correct each issue and re-check."],
 ["Is my data private?","Files are read in your browser using JavaScript. Your resume is not sent to any server by this site."]];
 $("faq").innerHTML=FAQ.map((f,i)=>"<details"+(i===0?" open":"")+"><summary>"+f[0]+"</summary><p>"+f[1]+"</p></details>").join("");
 
@@ -77,8 +80,14 @@ async function load(f){
     if(ext==="pdf"){
       const pdf=await pdfjsLib.getDocument({data:buf}).promise;pages=pdf.numPages;
       for(let p=1;p<=pages;p++){
-        const c=await(await pdf.getPage(p)).getTextContent();let y=null,line="";
-        for(const it of c.items){const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>3){text+=line.trim()+"\n";line=""}line+=it.str+" ";y=yy}
+        const c=await(await pdf.getPage(p)).getTextContent();let y=null,line="",px=null;
+        for(const it of c.items){
+          const yy=Math.round(it.transform[5]),x=it.transform[4];
+          if(y!==null&&Math.abs(yy-y)>3){text+=line.trim()+"\n";line="";px=null}
+          if(px!==null&&line&&!/\s$/.test(line)&&!/^\s/.test(it.str)&&x-px>(it.height||10)*.15)line+=" ";
+          line+=it.str;px=x+(it.width||0);y=yy;
+          if(it.hasEOL){text+=line.trim()+"\n";line="";px=null;y=null}
+        }
         text+=line.trim()+"\n";
       }
     }else text=(await mammoth.extractRawText({arrayBuffer:buf})).value;
@@ -89,12 +98,32 @@ async function load(f){
 /* analysis */
 const STOP=new Set("a about above after all also an and any are as at be been being but by can could do does each for from had has have he her his how i if in into is it its may more most must my no not of on or other our out over per she should so some such than that the their them then there these they this those to under up us use was we were what when where which while who will with would you your etc ability work working team strong experience years year including within across new well".split(" "));
 const words=t=>t.toLowerCase().match(/[a-z][a-z+#.\-]*[a-z+#]|[a-z]/g)||[];
-let RT="",CATS={},SEL="Content",META={};
+let RT="",CATS={},SEL="Content",META={},TOT=0;const CATS0=$("cats").innerHTML;
+function notResume(g,meta){
+  RT="";CATS={};
+  $("score").textContent="0/100";$("score").style.color="var(--muted)";$("arc").style.opacity=0;$("arc").style.strokeDashoffset=100;
+  $("cats").innerHTML=CATS0;$("fixbtn").hidden=true;$("fixnote").hidden=true;
+  const f=g.found,h=g.unreadable?"WE COULDN'T READ ANY TEXT":"THIS DOESN'T LOOK LIKE A RESUME";
+  const m=g.unreadable?"This file has almost no readable text. If it's a scan or an image, export a text-based PDF or use DOCX, or paste the text instead.":"This looks like "+g.kind+". ATS scoring only works on resumes, so we didn't give it a score. We look for contact details, work dates and standard sections like Experience, Education and Skills.";
+  $("detail").innerHTML="<h3 style='margin:0 0 14px;font-size:1.2rem'>"+h+"</h3><div class='chk'><div><p style='margin-top:0'>"+m+"</p>"+(f?"<p>Found: "+f.sections+" of 3 core sections · contact details: "+(f.contact?"yes":"no")+" · dates: "+(f.dates?"yes":"no")+"</p>":"")+"<div class='row'><button class='btn' onclick=\"$('pick').click()\">Upload a resume</button><a class='btn out' href='builder.html'>Build one instead</a></div></div></div>";
+  $("status").textContent="Not scored: "+(g.unreadable?"no readable text.":"this doesn't look like a resume.");
+  $("board").scrollIntoView({behavior:"smooth"});
+}
+$("fixbtn").onclick=()=>{
+  if(!RT)return;
+  const {S,notes}=parseResume(RT),issues=[];
+  for(const c in CATS)CATS[c].forEach(x=>{if(x.st!=="ok")issues.push({st:x.st,name:x.name,msg:x.msg})});
+  issues.sort((a,b)=>(a.st==="bad"?0:1)-(b.st==="bad"?0:1));
+  try{localStorage.setItem("cvscan_resume",JSON.stringify(S));localStorage.setItem("cvscan_fix",JSON.stringify({score:TOT,issues:issues.slice(0,12),notes}))}catch(e){toast("Couldn't save to this browser. Storage may be blocked.");return}
+  location.href="builder.html";
+};
 function analyze(text,meta){
   text=text.trim();RT=text;if(!meta.quiet)META=meta;
   const lower=text.toLowerCase(),wc=words(text).length;
   const lines=text.split("\n").map(l=>l.trim()).filter(Boolean);
   const bl=lines.filter(l=>/^[-•*▪–·●◦]\s*/.test(l)).map(l=>l.replace(/^[-•*▪–·●◦]\s*/,""));
+  if(wc<30)return notResume({unreadable:true},meta);
+  const gate=resumeCheck(text);if(!gate.ok)return notResume(gate,meta);
   const bullets=bl.length?bl:lines.filter(l=>l.length>50&&/^[A-Z]/.test(l));
   const C={Content:[],Sections:[],"ATS Essentials":[],"HR Red Flags":[],Discrimination:[],Keywords:[]};
   const add=(c,name,st,msg,ex,sg)=>C[c].push({name,st,msg,ex:ex||[],sg:sg||""});
@@ -116,23 +145,24 @@ function analyze(text,meta){
   add("Content","Bullets Consistency",marks.size>1?"warn":"ok",marks.size>1?"You use "+marks.size+" different bullet styles. Pick one.":"Bullet style is consistent.");
 
   // Sections
-  [["Experience",/\b(work |professional )?experience\b|employment|work history/,"fail"],["Education",/\beducation\b|academic/,"fail"],["Skills",/\bskills\b|technologies|competencies/,"fail"],["Summary",/\b(summary|profile|objective)\b/,"warn"],["Projects or Certifications",/\bprojects?\b|certifications?/,"warn"]].forEach(([n,r,lvl])=>
-    add("Sections",n,r.test(lower)?"ok":lvl==="fail"?"bad":"warn",r.test(lower)?n+" section found.":"No clear “"+n+"” heading. ATS parsers look for standard headings."));
+  const sec=splitSections(lines),expLines=sec.experience||lines;
+  [["Experience",["experience"],"fail"],["Education",["education"],"fail"],["Skills",["skills"],"fail"],["Summary",["summary"],"warn"],["Projects or Certifications",["projects","certs"],"warn"]].forEach(([n,ks,lvl])=>{const f=ks.some(k=>sec[k]);add("Sections",n,f?"ok":lvl==="fail"?"bad":"warn",f?n+" section found.":"No clear “"+n+"” heading. ATS parsers look for standard headings.")});
 
   // ATS essentials
-  const em=/[\w.+-]+@[\w-]+\.[\w.-]+/.test(text),ph=/(\+?\d[\d\s().-]{8,}\d)/.test(text),ln=/linkedin\.com|github\.com/i.test(text);
+  const em=/[\w.+-]+@[\w-]+\.[\w.-]+/.test(text),ph=(text.replace(/\b(?:19|20)\d{2}\s*(?:-|–|—|to)\s*(?:(?:19|20)\d{2}|present|current)\b/gi," ").match(/\+?\d[\d\s().-]{8,}\d/g)||[]).some(m=>{const d=m.replace(/\D/g,"").length;return d>=10&&d<=15&&!/^(?:(?:19|20)\d{2}[\s.-]*)+$/.test(m)}),ln=/linkedin\.com|github\.com/i.test(text);
   add("ATS Essentials","Email address",em?"ok":"bad",em?"Email found.":"No email found. Put it at the top as plain text.");
   add("ATS Essentials","Phone number",ph?"ok":"bad",ph?"Phone number found.":"No phone number found.");
   add("ATS Essentials","LinkedIn / GitHub link",ln?"ok":"warn",ln?"Profile link found.":"Add a LinkedIn or GitHub URL as plain text.");
   const pg=meta.pages;
   add("ATS Essentials","Length",(pg&&pg>2)||wc>900?"warn":wc<250?"bad":"ok",(pg?pg+" page(s), ":"")+wc+" words. "+((pg&&pg>2)||wc>900?"Trim to one or two pages.":wc<250?"Too short. Aim for 300–800 words.":"Good length."));
-  const dt=/\b(19|20)\d{2}\b|present/i.test(text);
+  const dt=/\b(19|20)\d{2}\b|\b(present|current)\b/i.test(text);
   add("ATS Essentials","Dates",dt?"ok":"warn",dt?"Dates found.":"Add dates like “Jan 2022 – Present” to each role.");
+  const dfm=dateFormats(lines,expLines);if(dfm)add("ATS Essentials","Date formats",dfm.st,dfm.msg,dfm.ex,dfm.sg);
   const odd=/[│┃┆▌■□★☆►◆●]/.test(text)||/\t.*\t/.test(text);
   add("ATS Essentials","Layout & symbols",odd?"warn":"ok",odd?"Tables, tabs or decorative symbols can scramble ATS parsing. Use simple text.":"No table-like characters or odd symbols detected.");
 
   // HR red flags
-  const fp=(lower.match(/\b(i|my|me)\b/g)||[]).length;
+  const fp=(text.match(/\bI\b(?![./-])/g)||[]).length+(text.match(/\b(?:[Mm]y|[Mm]e)\b(?![./-])/g)||[]).length;
   add("HR Red Flags","First-person language",fp?"warn":"ok",fp?"Found "+fp+" uses of I, my or me. Resumes use implied first person.":"No first-person language.");
   const wk=lower.match(/responsible for|duties included|helped with|worked on|various/g)||[];
   add("HR Red Flags","Weak phrases",wk.length?"warn":"ok",wk.length?"Weak phrases found: "+[...new Set(wk)].join(", ")+". Replace with specific actions.":"No weak phrases.",bullets.filter(b=>/responsible for|duties included|helped with|worked on|various/i.test(b)).slice(0,3));
@@ -142,7 +172,7 @@ function analyze(text,meta){
   add("HR Red Flags","Long paragraphs",lp?"warn":"ok",lp?lp+" very long block(s) of text. Break into short bullets.":"No dense text blocks.");
 
   // Discrimination
-  const dk=[["Date of birth or age",/date of birth|\bdob\b|\bage\s*[:\-]|\bborn\b/],["Marital status",/marital status|\b(married|single|divorced)\b/],["Nationality, religion or gender",/nationality|religion|\bgender\b/],["Full street address",/\d+\s+\w+\s+(street|st\.|road|rd\.|avenue|ave\.|lane|ln\.)\b/]];
+  const dk=[["Date of birth or age",/date of birth|\bdob\b|\bage\s*[:\-]|\bborn\b/],["Marital status",/marital\s*status|\bstatus\s*[:\-–]\s*(married|single|unmarried|divorced|widowed|separated)\b/],["Nationality, religion or gender",/\b(nationality|religion|gender)\s*(?:[:\-–]|$)/m],["Full street address",/\d+\s+\w+\s+(street|st\.|road|rd\.|avenue|ave\.|lane|ln\.)\b/]];
   dk.forEach(([n,r])=>add("Discrimination",n,r.test(lower)?"warn":"ok",r.test(lower)?n+" appears in your resume. Remove it to reduce bias risk.":"No mention of "+n.toLowerCase()+"."));
 
   keywordChecks(lower,"").forEach(k=>C.Keywords.push(k));
@@ -190,6 +220,7 @@ const pcls=p=>p>=80?"p-ok":p>=60?"p-warn":"p-bad";
 function render(){
   const ws={Content:25,Sections:15,"ATS Essentials":20,"HR Red Flags":10,Discrimination:5,Keywords:25};
   let tot=0;for(const c in CATS)tot+=pct(c)*ws[c]/100;tot=Math.round(tot);
+  TOT=tot;$("fixbtn").hidden=false;$("fixnote").hidden=false;
   $("score").textContent=tot+"/100";$("score").style.color=tot>=80?"var(--ok)":tot>=60?"var(--warn)":"var(--bad)";
   $("arc").style.opacity=1;$("arc").style.stroke=$("score").style.color;$("arc").style.strokeDashoffset=100-tot;
   $("cats").innerHTML=Object.keys(CATS).map(c=>{const p=pct(c);return "<button class='cat"+(c===SEL?" on":"")+"' data-c='"+c+"'><span>"+c.toUpperCase()+"</span><span class='pill "+pcls(p)+"'>"+p+"%</span></button>"}).join("");
