@@ -61,7 +61,7 @@ function show(){
 $("rl").onclick=e=>{const b=e.target.closest("[data-r]");if(b){role=b.dataset.r;gen()}};
 $("tpl").onchange=()=>{tpl=$("tpl").value;show()};$("acc").onchange=show;$("fnt").onchange=show;
 $("gen").onclick=gen;
-$("use").onclick=()=>{ST.template=tpl;try{localStorage.setItem("cvscan_resume",JSON.stringify(ST))}catch(e){}location.href="builder.html"};
+$("use").onclick=()=>{ST.template=tpl;try{localStorage.removeItem("cvscan_resume_id");localStorage.setItem("cvscan_resume",JSON.stringify(ST))}catch(e){}location.href="builder.html"};
 $("copy").onclick=()=>{const t=ST.exp[0].bullets.split("\n").map(x=>"- "+x).join("\n");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Bullets copied")).catch(()=>toast("Couldn't copy. Select the text instead."))};
 gen();
 </script>
