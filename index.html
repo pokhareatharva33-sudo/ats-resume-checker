@@ -19,13 +19,14 @@
 <p>Drop your resume here or choose a file.<br>PDF &amp; DOCX only. Max 2MB file size.</p>
 <button class="btn" id="pick">Upload Your Resume</button><input type="file" id="file" accept=".pdf,.docx" hidden>
 <div style="margin-top:10px"><label for="role" class="priv">Target role: </label><select id="role"></select></div>
-<div style="margin-top:8px"><button class="linkbtn" id="tp">Paste text instead</button></div>
+<div style="margin-top:8px"><button class="linkbtn" id="tp">Paste text instead</button> · <button class="linkbtn" id="tj">Match a job description</button></div>
+<div id="jdbox" style="display:none;margin-top:12px"><textarea id="jd" placeholder="Paste the job description here"></textarea></div>
 <div id="paste"><textarea id="ptxt" placeholder="Paste your resume text"></textarea><div class="row"><button class="btn" id="pgo">Check pasted text</button></div></div>
 </div>
 <div id="status" role="status"></div>
 </div>
 <div class="mock" id="board">
-<div class="l"><b>Your Score</b><svg viewBox="0 0 120 70"><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/><path id="arc" d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--ok)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" style="opacity:0;transition:stroke-dashoffset .8s"/></svg><b id="score" style="color:var(--muted)">0/100</b>
+<div class="l"><b>Your Score</b><svg viewBox="0 0 120 70"><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/><path id="arc" d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--ok)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" style="opacity:0;transition:stroke-dashoffset .8s"/></svg><b id="score" style="color:var(--muted)">0/100</b><div id="delta" style="font-weight:600;font-size:.95rem;min-height:1.4em"></div>
 <div id="cats" style="text-align:left"><div class="mini"><span>Content</span><span class="pill p-none">–</span></div><div class="mini"><span>Sections</span><span class="pill p-none">–</span></div><div class="mini"><span>ATS Essentials</span><span class="pill p-none">–</span></div><div class="mini"><span>HR Red Flags</span><span class="pill p-none">–</span></div><div class="mini"><span>Discrimination</span><span class="pill p-none">–</span></div><div class="mini"><span>Keywords</span><span class="pill p-none">–</span></div></div><button class="btn" id="fixbtn" hidden style="width:100%;margin-top:18px;padding:13px">Fix my resume</button></div>
 <div class="r" id="detail"><h3 style="margin:0 0 14px;font-size:1.2rem">YOUR RESULTS</h3><p style="font-size:1.05rem;color:var(--muted);margin:0">Upload your resume or paste your text to see your score and exactly what to fix.</p></div>
 </div></div>
@@ -55,6 +56,7 @@ const FAQ=[
 ["Can an ATS read a resume with columns, icons or charts?","Often not reliably. Columns can scramble reading order, and icons or charts are usually skipped. A single-column layout with plain text is the safest."],
 ["Does the checker score any document?","No. It only scores resumes. If a file looks like a cover letter, job description, invoice or other document, we tell you instead of giving a meaningless score."],
 ["What does Fix my resume do?","After a check, it opens the AI Resume Builder with your resume text filled in, your dates reformatted to one style, and your fix list on top, so you can correct each issue and re-check."],
+["How does job description matching work?","Click “Match a job description”, paste the job post, and the Keywords section lists which of its terms your resume has and which are missing. Add only the ones you truly have."],
 ["Is my data private?","Files are read in your browser using JavaScript. Your resume is not sent to any server by this site."]];
 $("faq").innerHTML=FAQ.map((f,i)=>"<details"+(i===0?" open":"")+"><summary>"+f[0]+"</summary><p>"+f[1]+"</p></details>").join("");
 
@@ -98,8 +100,14 @@ async function load(f){
 const STOP=new Set("a about above after all also an and any are as at be been being but by can could do does each for from had has have he her his how i if in into is it its may more most must my no not of on or other our out over per she should so some such than that the their them then there these they this those to under up us use was we were what when where which while who will with would you your etc ability work working team strong experience years year including within across new well".split(" "));
 const words=t=>t.toLowerCase().match(/[a-z][a-z+#.\-]*[a-z+#]|[a-z]/g)||[];
 let RT="",CATS={},SEL="Content",META={},TOT=0;const CATS0=$("cats").innerHTML;
+function setDelta(d){
+  const e=$("delta");
+  if(d===null){e.textContent="";return}
+  e.textContent=d>0?"▲ +"+d+" since your last check":d<0?"▼ "+d+" since your last check":"Same as your last check";
+  e.style.color=d>0?"var(--ok)":d<0?"var(--bad)":"var(--muted)";
+}
 function notResume(g,meta){
-  RT="";CATS={};
+  RT="";CATS={};setDelta(null);
   $("score").textContent="0/100";$("score").style.color="var(--muted)";$("arc").style.opacity=0;$("arc").style.strokeDashoffset=100;
   $("cats").innerHTML=CATS0;$("fixbtn").hidden=true;
   const f=g.found,h=g.unreadable?"WE COULDN'T READ ANY TEXT":"THIS DOESN'T LOOK LIKE A RESUME";
@@ -174,10 +182,15 @@ function analyze(text,meta){
   const dk=[["Date of birth or age",/date of birth|\bdob\b|\bage\s*[:\-]|\bborn\b/],["Marital status",/marital\s*status|\bstatus\s*[:\-–]\s*(married|single|unmarried|divorced|widowed|separated)\b/],["Nationality, religion or gender",/\b(nationality|religion|gender)\s*(?:[:\-–]|$)/m],["Full street address",/\d+\s+\w+\s+(street|st\.|road|rd\.|avenue|ave\.|lane|ln\.)\b/]];
   dk.forEach(([n,r])=>add("Discrimination",n,r.test(lower)?"warn":"ok",r.test(lower)?n+" appears in your resume. Remove it to reduce bias risk.":"No mention of "+n.toLowerCase()+"."));
 
-  keywordChecks(lower,"").forEach(k=>C.Keywords.push(k));
+  keywordChecks(lower,$("jd").value).forEach(k=>C.Keywords.push(k));
   CATS=C;SEL=meta.sel||(meta.quiet?SEL:"Content");render();
   const r=$("board");
-  if(!meta.quiet||meta.sel){r.scrollIntoView({behavior:"smooth"})}
+  if((!meta.quiet||meta.sel)&&!meta.noscroll){r.scrollIntoView({behavior:"smooth"})}
+  if(!meta.quiet){
+    let prev=null;try{prev=JSON.parse(localStorage.getItem("cvscan_last"))}catch(e){}
+    setDelta(prev&&typeof prev.score==="number"&&Date.now()-prev.t<30*864e5?TOT-prev.score:null);
+    try{localStorage.setItem("cvscan_last",JSON.stringify({score:TOT,t:Date.now()}))}catch(e){}
+  }
   if(!meta.quiet)$("status").textContent="Checked "+(meta.file||"your pasted text")+".";
 }
 
@@ -204,13 +217,15 @@ function keywordChecks(lower,jd){
     const terms=[...sk.slice(0,20),...extra].slice(0,28);
     const hit=terms.filter(t=>has(lower,t)),miss=terms.filter(t=>!has(lower,t));
     const p=terms.length?hit.length/terms.length:0;
-    out.push({name:"Job description match",st:!terms.length?"warn":p>=.7?"ok":p>=.45?"warn":"bad",msg:terms.length?"Your resume contains "+hit.length+" of "+terms.length+" key terms from this job post ("+Math.round(p*100)+"%). Mirror the job's exact wording for the skills you have; many ATS filters search for those words.":"We couldn't pull clear keywords from that job description. Paste the full text.",ex:[],sg:"",chips:{hit:hit.map(lab1),miss:miss.map(lab1)}});
+    out.push({name:"Job description match",st:!terms.length?"warn":p>=.7?"ok":p>=.45?"warn":"bad",msg:terms.length?"Matches "+hit.length+" of "+terms.length+" job-post keywords ("+Math.round(p*100)+"%).":"We couldn't pull clear keywords from that job description. Paste the full text.",ex:[],sg:"",chips:{hit:hit.map(lab1),miss:miss.map(lab1)}});
   }
   const used=VERBS.filter(v=>new RegExp("\\b"+v+"\\b").test(lower)),unused=VERBS.filter(v=>!used.includes(v));
   out.push({name:"Action verbs",st:used.length>=8?"ok":used.length>=4?"warn":"bad",msg:"You use "+used.length+" strong action verbs. Aim for 8 or more, and start bullets with them.",ex:[],sg:"",chips:{hit:used,miss:unused.slice(0,10),mh:"Try using"}});
   return out;
 }
 function chipHtml(x){if(!x.chips)return"";const c=x.chips;return (c.hit.length?"<b style='font-size:.85rem'>Found</b><div class='chips'>"+c.hit.map(h=>"<span class='chip hit'>"+esc(h)+"</span>").join("")+"</div>":"")+(c.miss.length?"<b style='font-size:.85rem'>"+(c.mh||"Missing, add if true")+"</b><div class='chips'>"+c.miss.map(h=>"<span class='chip'>"+esc(h)+"</span>").join("")+"</div>":"")}
+$("tj").onclick=()=>{const b=$("jdbox");b.style.display=b.style.display==="block"?"none":"block"};
+let jt;$("jd").oninput=()=>{clearTimeout(jt);jt=setTimeout(()=>{if(RT)analyze(RT,{...META,quiet:true,sel:"Keywords",noscroll:true})},500)};
 const rs=$("role");rs.innerHTML="<option value=''>Auto-detect</option>"+Object.keys(ROLES).map(r=>"<option>"+r+"</option>").join("");
 rs.onchange=()=>{if(RT)analyze(RT,{...META,quiet:true,sel:"Keywords"})};
 const W={ok:1,warn:.5,bad:0};
