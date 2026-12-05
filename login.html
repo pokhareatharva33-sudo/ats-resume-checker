@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<title>CVScan – Log in or sign up</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="inner">
+<header id="hdr"></header>
+<div class="wrap title pg"><div class="tag">WELCOME</div><h1 id="h1">Log in<span class="serif">Free account. Your resumes, saved.</span></h1></div>
+<div class="wrap"><div class="glass f" id="card" style="max-width:440px;margin:0 auto 60px">
+<div class="row" id="tabs" style="margin:0 0 16px"><button class="btn" id="tl" style="flex:1">Log in</button><button class="btn out" id="ts" style="flex:1">Sign up</button></div>
+<form id="fm" novalidate>
+<h3 id="rh" hidden>Set a new password</h3>
+<div id="emw"><label for="em" class="priv">Email</label><input type="email" id="em" autocomplete="email" placeholder="you@email.com"></div>
+<label for="pw" class="priv" id="pwl">Password</label><input type="password" id="pw" autocomplete="current-password" placeholder="At least 8 characters">
+<div id="pw2w" hidden><label for="pw2" class="priv">Confirm password</label><input type="password" id="pw2" autocomplete="new-password"></div>
+<button class="btn" id="go" type="submit" style="width:100%">Log in</button>
+</form>
+<div id="lm" role="status" style="min-height:1.5em;margin-top:12px;font-weight:600"></div>
+<div id="alt" class="row" style="justify-content:space-between;margin-top:6px"><button class="linkbtn" id="fg">Forgot password?</button><button class="linkbtn" id="ml">Email me a sign-in link instead</button></div>
+</div></div>
+<footer id="ftr"></footer>
+<script src="nav.js"></script>
+<script>
+(async()=>{
+  const $=id=>document.getElementById(id);
+  for(let i=0;i<100&&!window.CV;i++)await new Promise(r=>setTimeout(r,50));
+  if(!window.CV||(await CV.ready,!CV.configured)){$("card").innerHTML="<h3>Accounts aren't set up yet</h3><p class='priv'>Add your Supabase details to config.js to turn on sign-in.</p><a class='btn' href='index.html'>Back to the checker</a>";return}
+  const nx=(()=>{const n=new URLSearchParams(location.search).get("next")||"";return /^[\w-]+\.html$/.test(n)?n:"index.html"})();
+  const sb=CV.sb,here=location.origin+location.pathname+"?next="+encodeURIComponent(nx);
+  let mode="in",recovery=/type=recovery/.test(location.hash);
+  const msg=(t,bad)=>{$("lm").textContent=t;$("lm").style.color=bad?"var(--bad)":"var(--ok)"};
+  const okEmail=e=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+  function setMode(m){
+    mode=m;msg("");const up=m==="up";
+    $("tl").className=up?"btn out":"btn";$("ts").className=up?"btn":"btn out";
+    $("pw2w").hidden=!up;$("fg").hidden=up;$("go").textContent=up?"Create account":"Log in";
+    $("pw").autocomplete=up?"new-password":"current-password";$("h1").firstChild.textContent=up?"Sign up":"Log in";
+  }
+  function showReset(){
+    recovery=true;msg("");$("tabs").hidden=true;$("alt").hidden=true;$("emw").hidden=true;$("rh").hidden=false;
+    $("pwl").textContent="New password";$("pw2w").hidden=false;$("go").textContent="Save password";$("h1").firstChild.textContent="New password";
+  }
+  if(CV.user&&!recovery){location.replace(nx);return}
+  if(recovery)showReset();
+  $("tl").onclick=()=>setMode("in");$("ts").onclick=()=>setMode("up");
+  sb.auth.onAuthStateChange((ev,s)=>{if(ev==="PASSWORD_RECOVERY")showReset();else if(s&&!recovery)location.replace(nx)});
+  $("fm").onsubmit=async e=>{
+    e.preventDefault();const em=$("em").value.trim(),pw=$("pw").value;
+    if(recovery){
+      if(pw.length<8)return msg("Use at least 8 characters.",1);
+      if(pw!==$("pw2").value)return msg("Passwords don't match.",1);
+      const {error}=await sb.auth.updateUser({password:pw});if(error)return msg(error.message,1);
+      msg("Password updated. Taking you back…");setTimeout(()=>location.replace(nx),800);return;
+    }
+    if(!okEmail(em))return msg("Enter a valid email address.",1);
+    if(pw.length<8)return msg("Use at least 8 characters.",1);
+    $("go").disabled=true;
+    try{
+      if(mode==="up"){
+        if(pw!==$("pw2").value)return msg("Passwords don't match.",1);
+        const {data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:here}});
+        if(error)return msg(error.message,1);
+        if(data.user&&data.user.identities&&!data.user.identities.length)return msg("That email already has an account. Log in instead.",1);
+        if(data.session){location.replace(nx);return}
+        msg("Almost there! Check your inbox and click the link to confirm your email, then log in.");
+      }else{
+        const {error}=await sb.auth.signInWithPassword({email:em,password:pw});
+        if(error)return msg(/invalid login/i.test(error.message)?"Wrong email or password.":error.message,1);
+        location.replace(nx);
+      }
+    }finally{$("go").disabled=false}
+  };
+  $("ml").onclick=async()=>{const em=$("em").value.trim();if(!okEmail(em))return msg("Enter your email above first.",1);
+    msg("Sending…");const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:here}});
+    msg(error?"Couldn't send: "+error.message:"Check your inbox for the sign-in link.",!!error)};
+  $("fg").onclick=async()=>{const em=$("em").value.trim();if(!okEmail(em))return msg("Enter your email above first.",1);
+    msg("Sending…");const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:here});
+    msg(error?"Couldn't send: "+error.message:"If that email has an account, a reset link is on its way.",!!error)};
+})();
+</script>
+</body>
+</html>
