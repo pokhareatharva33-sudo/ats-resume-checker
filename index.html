@@ -18,7 +18,6 @@
 <div id="drop">
 <p>Drop your resume here or choose a file.<br>PDF &amp; DOCX only. Max 2MB file size.</p>
 <button class="btn" id="pick">Upload Your Resume</button><input type="file" id="file" accept=".pdf,.docx" hidden>
-<div class="priv">🔒 Your file is read in your browser and never uploaded.</div>
 <div style="margin-top:10px"><label for="role" class="priv">Target role: </label><select id="role"></select></div>
 <div style="margin-top:8px"><button class="linkbtn" id="tp">Paste text instead</button></div>
 <div id="paste"><textarea id="ptxt" placeholder="Paste your resume text"></textarea><div class="row"><button class="btn" id="pgo">Check pasted text</button></div></div>
@@ -27,7 +26,7 @@
 </div>
 <div class="mock" id="board">
 <div class="l"><b>Your Score</b><svg viewBox="0 0 120 70"><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/><path id="arc" d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--ok)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" style="opacity:0;transition:stroke-dashoffset .8s"/></svg><b id="score" style="color:var(--muted)">0/100</b>
-<div id="cats" style="text-align:left"><div class="mini"><span>Content</span><span class="pill p-none">–</span></div><div class="mini"><span>Sections</span><span class="pill p-none">–</span></div><div class="mini"><span>ATS Essentials</span><span class="pill p-none">–</span></div><div class="mini"><span>HR Red Flags</span><span class="pill p-none">–</span></div><div class="mini"><span>Discrimination</span><span class="pill p-none">–</span></div><div class="mini"><span>Keywords</span><span class="pill p-none">–</span></div></div><button class="btn" id="fixbtn" hidden style="width:100%;margin-top:18px;padding:13px">Fix my resume</button><div class="priv" id="fixnote" hidden style="margin-top:8px">Opens the AI Resume Builder with your resume loaded and your fix list.</div></div>
+<div id="cats" style="text-align:left"><div class="mini"><span>Content</span><span class="pill p-none">–</span></div><div class="mini"><span>Sections</span><span class="pill p-none">–</span></div><div class="mini"><span>ATS Essentials</span><span class="pill p-none">–</span></div><div class="mini"><span>HR Red Flags</span><span class="pill p-none">–</span></div><div class="mini"><span>Discrimination</span><span class="pill p-none">–</span></div><div class="mini"><span>Keywords</span><span class="pill p-none">–</span></div></div><button class="btn" id="fixbtn" hidden style="width:100%;margin-top:18px;padding:13px">Fix my resume</button></div>
 <div class="r" id="detail"><h3 style="margin:0 0 14px;font-size:1.2rem">YOUR RESULTS</h3><p style="font-size:1.05rem;color:var(--muted);margin:0">Upload your resume or paste your text to see your score and exactly what to fix.</p></div>
 </div></div>
 </div>
@@ -102,7 +101,7 @@ let RT="",CATS={},SEL="Content",META={},TOT=0;const CATS0=$("cats").innerHTML;
 function notResume(g,meta){
   RT="";CATS={};
   $("score").textContent="0/100";$("score").style.color="var(--muted)";$("arc").style.opacity=0;$("arc").style.strokeDashoffset=100;
-  $("cats").innerHTML=CATS0;$("fixbtn").hidden=true;$("fixnote").hidden=true;
+  $("cats").innerHTML=CATS0;$("fixbtn").hidden=true;
   const f=g.found,h=g.unreadable?"WE COULDN'T READ ANY TEXT":"THIS DOESN'T LOOK LIKE A RESUME";
   const m=g.unreadable?"This file has almost no readable text. If it's a scan or an image, export a text-based PDF or use DOCX, or paste the text instead.":"This looks like "+g.kind+". ATS scoring only works on resumes, so we didn't give it a score. We look for contact details, work dates and standard sections like Experience, Education and Skills.";
   $("detail").innerHTML="<h3 style='margin:0 0 14px;font-size:1.2rem'>"+h+"</h3><div class='chk'><div><p style='margin-top:0'>"+m+"</p>"+(f?"<p>Found: "+f.sections+" of 3 core sections · contact details: "+(f.contact?"yes":"no")+" · dates: "+(f.dates?"yes":"no")+"</p>":"")+"<div class='row'><button class='btn' onclick=\"$('pick').click()\">Upload a resume</button><a class='btn out' href='builder.html'>Build one instead</a></div></div></div>";
@@ -129,20 +128,20 @@ function analyze(text,meta){
   const add=(c,name,st,msg,ex,sg)=>C[c].push({name,st,msg,ex:ex||[],sg:sg||""});
 
   // Content
-  add("Content","ATS Parse Rate",wc>=150?"ok":"bad",wc>=150?"We could read "+wc+" words of text from your resume.":"We could read very little text. Scanned or image-based resumes are invisible to most ATS. Export a text-based PDF or use DOCX.");
+  add("Content","ATS Parse Rate",wc>=150?"ok":"bad",wc>=150?"Read "+wc+" words of text.":"Only "+wc+" words readable. Possibly a scan or image.");
   const noNum=bullets.filter(b=>!/\d/.test(b));
   const bad=bullets.length&&noNum.length/bullets.length>.4;
   add("Content","Quantifying Impact",!bullets.length?"warn":bad?"bad":noNum.length?"warn":"ok",
-    !bullets.length?"We couldn't identify bullet points. Use bullets to list your achievements.":noNum.length?noNum.length+" of "+bullets.length+" bullets have no measurable result. A good resume shows the impact you made. Recruiters are far more likely to invite those who quantify it.":"Every bullet includes a number or metric.",
-    noNum.slice(0,3),noNum.length?"Try: Delivered {XX} weekly reports for the finance team, cutting month-end close by {X} days.":"");
+    !bullets.length?"No bullet points found.":noNum.length?noNum.length+" of "+bullets.length+" bullets have no number.":"Every bullet has a number.",
+    noNum.slice(0,3),"");
   const starts={};bullets.forEach(b=>{const w=b.split(/\s+/)[0].toLowerCase();if(w.length>2)starts[w]=(starts[w]||0)+1});
   const rep=Object.entries(starts).filter(e=>e[1]>=3);
-  add("Content","Repetition",rep.length?"warn":"ok",rep.length?"These words start 3 or more bullets: "+rep.map(e=>e[0]+" ("+e[1]+")").join(", ")+". Vary your openings.":"Your bullets open with varied words.");
+  add("Content","Repetition",rep.length?"warn":"ok",rep.length?"Repeated openers: "+rep.map(e=>e[0]+" ("+e[1]+")").join(", ")+".":"Bullet openings are varied.");
   const TYPOS={recieve:"receive",seperate:"separate",definately:"definitely",managment:"management",experiance:"experience",sucessful:"successful",responsable:"responsible",developement:"development",enviroment:"environment",accomodate:"accommodate",achive:"achieve",langauge:"language",knowlege:"knowledge",bussiness:"business",teh:"the"};
   const ty=Object.keys(TYPOS).filter(t=>new RegExp("\\b"+t+"\\b").test(lower));
-  add("Content","Spelling & Grammar",ty.length?"bad":"ok",ty.length?"Possible misspellings: "+ty.map(t=>t+" → "+TYPOS[t]).join(", ")+". We check common errors only, so proofread too.":"No common misspellings found. We only check frequent errors, so still proofread.");
+  add("Content","Spelling & Grammar",ty.length?"bad":"ok",ty.length?"Possible typos: "+ty.map(t=>t+" → "+TYPOS[t]).join(", ")+".":"No common typos found.");
   const marks=new Set((text.match(/^\s*[-•*▪–·●◦]/gm)||[]).map(s=>s.trim()));
-  add("Content","Bullets Consistency",marks.size>1?"warn":"ok",marks.size>1?"You use "+marks.size+" different bullet styles. Pick one.":"Bullet style is consistent.");
+  add("Content","Bullets Consistency",marks.size>1?"warn":"ok",marks.size>1?"Mixed bullet styles ("+marks.size+"). Pick one.":"Bullet style is consistent.");
 
   // Sections
   const sec=splitSections(lines),expLines=sec.experience||lines;
@@ -220,7 +219,7 @@ const pcls=p=>p>=80?"p-ok":p>=60?"p-warn":"p-bad";
 function render(){
   const ws={Content:25,Sections:15,"ATS Essentials":20,"HR Red Flags":10,Discrimination:5,Keywords:25};
   let tot=0;for(const c in CATS)tot+=pct(c)*ws[c]/100;tot=Math.round(tot);
-  TOT=tot;$("fixbtn").hidden=false;$("fixnote").hidden=false;
+  TOT=tot;$("fixbtn").hidden=false;
   $("score").textContent=tot+"/100";$("score").style.color=tot>=80?"var(--ok)":tot>=60?"var(--warn)":"var(--bad)";
   $("arc").style.opacity=1;$("arc").style.stroke=$("score").style.color;$("arc").style.strokeDashoffset=100-tot;
   $("cats").innerHTML=Object.keys(CATS).map(c=>{const p=pct(c);return "<button class='cat"+(c===SEL?" on":"")+"' data-c='"+c+"'><span>"+c.toUpperCase()+"</span><span class='pill "+pcls(p)+"'>"+p+"%</span></button>"}).join("");
