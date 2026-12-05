@@ -57,7 +57,7 @@ const FAQ=[
 ["Does the checker score any document?","No. It only scores resumes. If a file looks like a cover letter, job description, invoice or other document, we tell you instead of giving a meaningless score."],
 ["What does Fix my resume do?","After a check, it opens the AI Resume Builder with your resume text filled in, your dates reformatted to one style, and your fix list on top, so you can correct each issue and re-check."],
 ["How does job description matching work?","Click “Match a job description”, paste the job post, and the Keywords section lists which of its terms your resume has and which are missing. Add only the ones you truly have."],
-["Is my data private?","Files are read in your browser using JavaScript. Your resume is not sent to any server by this site."]];
+["Is my data private?","Files are read in your browser using JavaScript. Your resume is not sent to any server by this site. It is only stored online if you sign in and choose Save to account in the builder."]];
 $("faq").innerHTML=FAQ.map((f,i)=>"<details"+(i===0?" open":"")+"><summary>"+f[0]+"</summary><p>"+f[1]+"</p></details>").join("");
 
 /* upload */
@@ -122,7 +122,7 @@ $("fixbtn").onclick=()=>{
   const {S,notes}=parseResume(RT),issues=[];
   for(const c in CATS)CATS[c].forEach(x=>{if(x.st!=="ok")issues.push({st:x.st,name:x.name,msg:x.msg})});
   issues.sort((a,b)=>(a.st==="bad"?0:1)-(b.st==="bad"?0:1));
-  try{localStorage.setItem("cvscan_resume",JSON.stringify(S));localStorage.setItem("cvscan_fix",JSON.stringify({score:TOT,issues:issues.slice(0,12),notes}))}catch(e){toast("Couldn't save to this browser. Storage may be blocked.");return}
+  try{localStorage.removeItem("cvscan_resume_id");localStorage.setItem("cvscan_resume",JSON.stringify(S));localStorage.setItem("cvscan_fix",JSON.stringify({score:TOT,issues:issues.slice(0,12),notes}))}catch(e){toast("Couldn't save to this browser. Storage may be blocked.");return}
   location.href="builder.html";
 };
 function analyze(text,meta){
