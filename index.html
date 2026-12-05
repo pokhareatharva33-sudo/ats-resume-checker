@@ -63,10 +63,11 @@ $("faq").innerHTML=FAQ.map((f,i)=>"<details"+(i===0?" open":"")+"><summary>"+f[0
 /* upload */
 const drop=$("drop");
 $("pick").onclick=()=>$("file").click();
-$("file").onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+$("file").onchange=e=>{const f=e.target.files[0];e.target.value="";f&&load(f)};
 ["dragover","dragenter"].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.add("over")}));
 ["dragleave","drop"].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.remove("over")}));
-drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];f&&load(f)});
+["dragover","drop"].forEach(v=>addEventListener(v,e=>e.preventDefault()));
+addEventListener("drop",e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];f&&load(f)});
 $("tp").onclick=()=>{const p=$("paste");p.style.display=p.style.display==="block"?"none":"block"};
 $("pgo").onclick=()=>analyze($("ptxt").value,{pages:null});
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -79,7 +80,7 @@ async function load(f){
   try{
     const buf=await f.arrayBuffer();let text="",pages=null;
     if(ext==="pdf"){
-      const pdf=await pdfjsLib.getDocument({data:buf}).promise;pages=pdf.numPages;
+      const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;pages=pdf.numPages;
       for(let p=1;p<=pages;p++){
         const c=await(await pdf.getPage(p)).getTextContent();let y=null,line="",px=null;
         for(const it of c.items){
