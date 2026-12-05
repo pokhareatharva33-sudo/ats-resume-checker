@@ -5,7 +5,7 @@ window.toast=m=>{t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h
 function closeMenus(){document.querySelectorAll(".menu").forEach(m=>m.classList.remove("open"));document.querySelectorAll(".nb").forEach(b=>b.removeAttribute("aria-expanded"))}
 const hd=document.getElementById("hdr");
 if(hd){
-  hd.innerHTML='<div class="wrap"><nav><a class="logo" href="index.html">CVScan</a><span id="menus" style="display:flex;gap:2px"></span><span class="sp"></span><button class="btn out hide" data-soon="Sign in">Sign In</button><a class="btn hide" href="builder.html">Get Started</a></nav></div>';
+  hd.innerHTML='<div class="wrap"><nav><a class="logo" href="index.html">CVScan</a><span id="menus" style="display:flex;gap:2px"></span><span class="sp"></span><button class="btn out hide" id="signin" data-soon="Sign in">Sign In</button><a class="btn hide" href="builder.html">Get Started</a></nav></div>';
   const mh=hd.querySelector("#menus");
   for(const [name,cols] of Object.entries(MENUS)){
     const d=document.createElement("div");d.className="dd";
@@ -24,6 +24,7 @@ if(hd){
 }
 const ft=document.getElementById("ftr");
 if(ft)ft.innerHTML='<div class="wrap">© CVScan · <a href="index.html">Resume Checker</a> · <a href="builder.html">Resume Builder</a> · <a href="templates.html">Templates</a> · <a href="examples.html">Examples</a> · <a href="how-to-write-a-resume.html">Learn</a><br>Scores come from simple rule-based checks and are a guide, not a guarantee.</div>';
+{const a=document.createElement("script");a.src="account.js";document.head.append(a)}
 document.addEventListener("click",closeMenus);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenus()});
 })();
