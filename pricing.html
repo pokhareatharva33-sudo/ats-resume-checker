@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="CVScan token plans: 20 free tokens on signup, then simple one-time packs. No subscription.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<title>CVScan – Pricing</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="learn.css">
+<style>.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px;max-width:1000px;margin:0 auto 40px}.plan{display:flex;flex-direction:column;gap:6px;padding:22px}.plan h3{font:700 1.2rem Georgia,serif;margin:0}.plan .pr{font:700 2.1rem Georgia,serif}.plan .tk{font-weight:600}.plan small{color:var(--muted)}.plan .btn{margin-top:auto;text-align:center}.plan .tg{font-size:.78rem;font-weight:700;letter-spacing:.06em;color:var(--ok)}.plan.hot{outline:2px solid #000}.plan .btn[disabled]{opacity:.5;cursor:not-allowed}#mybal{text-align:center;font-weight:600;margin:-4px 0 20px;min-height:1.5em}</style>
+</head>
+<body class="inner">
+<header id="hdr"></header>
+<div class="wrap title pg"><div class="tag">PRICING</div><h1>Simple tokens<span class="serif">Pay once. No subscription. Tokens never expire.</span></h1></div>
+<main class="wrap">
+<div id="mybal"></div>
+<div class="pgrid" id="pg"></div>
+<article class="glass art">
+<h2>What uses tokens</h2>
+<ul><li><b>Resume check:</b> 5 tokens</li><li><b>Fix my resume:</b> 5 tokens</li></ul>
+<p>The builder, templates, examples, Word and PDF downloads, and the Learning guides are always free. Changing the target role or pasting a job description on a resume you have already checked does not cost anything.</p>
+<h2>Free tokens</h2>
+<p>Every new account starts with 20 tokens, enough for four checks or fixes.</p>
+<h2>If a check fails</h2>
+<p>You are only charged when a resume is actually scored. A file that is not a resume, or has no readable text, costs nothing.</p>
+<h2>After you pay</h2>
+<p>Include your account email with your payment. Your tokens are added to your account once the payment is confirmed.</p>
+</article>
+</main>
+<footer id="ftr"></footer>
+<script src="nav.js"></script>
+<script>
+(async()=>{
+  const $=id=>document.getElementById(id);
+  const PLANS=[{id:"starter",name:"Starter",tokens:50,inr:49},{id:"plus",name:"Plus",tokens:150,inr:129,tag:"MOST POPULAR"},{id:"pro",name:"Pro",tokens:400,inr:299,tag:"BEST VALUE"}];
+  for(let i=0;i<100&&!window.CV;i++)await new Promise(r=>setTimeout(r,50));
+  if(window.CV)await CV.ready;
+  const C=window.CVSCAN_CONFIG||{},email=window.CV&&CV.user?CV.user.email:"";
+  const act=p=>{
+    const url=C.PAY_LINKS&&C.PAY_LINKS[p.id];
+    if(url)return '<a class="btn" target="_blank" rel="noopener" href="'+url+'">Buy for ₹'+p.inr+'</a>';
+    if(C.CONTACT_EMAIL)return '<a class="btn" href="mailto:'+C.CONTACT_EMAIL+'?subject='+encodeURIComponent("CVScan tokens: "+p.name+" pack")+'&body='+encodeURIComponent("I'd like the "+p.name+" pack (₹"+p.inr+"). My account email: "+email)+'">Request this pack</a>';
+    return '<button class="btn" disabled>Coming soon</button>';
+  };
+  $("pg").innerHTML='<div class="glass plan"><h3>Free</h3><div class="pr">₹0</div><div class="tk">20 tokens</div><small>On signup. That is 4 checks or fixes.</small><a class="btn out" href="'+(window.CV&&CV.user?"index.html":"login.html?next=index.html")+'">'+(window.CV&&CV.user?"Open the checker":"Sign up free")+'</a></div>'+
+    PLANS.map(p=>{const per=(p.inr/(p.tokens/5)).toFixed(1).replace(/\.0$/,"");return '<div class="glass plan'+(p.tag==="MOST POPULAR"?" hot":"")+'">'+(p.tag?'<div class="tg">'+p.tag+'</div>':'')+'<h3>'+p.name+'</h3><div class="pr">₹'+p.inr+'</div><div class="tk">'+p.tokens+' tokens</div><small>'+(p.tokens/5)+' checks or fixes · about ₹'+per+' each</small>'+act(p)+'</div>'}).join("");
+  if(window.CV&&CV.user&&CV.balance!=null)$("mybal").textContent="You have "+CV.balance+" tokens.";
+  else if(window.CV&&CV.user)setTimeout(()=>{if(CV.balance!=null)$("mybal").textContent="You have "+CV.balance+" tokens."},800);
+})();
+</script>
+</body>
+</html>
