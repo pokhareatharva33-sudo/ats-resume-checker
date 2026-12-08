@@ -17,17 +17,17 @@
 <div>
 <div id="drop">
 <p>Drop your resume here or choose a file.<br>PDF &amp; DOCX only. Max 2MB file size.</p>
-<button class="btn" id="pick">Upload Your Resume</button><input type="file" id="file" accept=".pdf,.docx" hidden>
+<button class="btn" id="pick" data-cost="check">Upload Your Resume</button><input type="file" id="file" accept=".pdf,.docx" hidden>
 <div style="margin-top:10px"><label for="role" class="priv">Target role: </label><select id="role"></select></div>
 <div style="margin-top:8px"><button class="linkbtn" id="tp">Paste text instead</button> · <button class="linkbtn" id="tj">Match a job description</button></div>
 <div id="jdbox" style="display:none;margin-top:12px"><textarea id="jd" placeholder="Paste the job description here"></textarea></div>
-<div id="paste"><textarea id="ptxt" placeholder="Paste your resume text"></textarea><div class="row"><button class="btn" id="pgo">Check pasted text</button></div></div>
+<div id="paste"><textarea id="ptxt" placeholder="Paste your resume text"></textarea><div class="row"><button class="btn" id="pgo" data-cost="check">Check pasted text</button></div></div>
 </div>
 <div id="status" role="status"></div>
 </div>
 <div class="mock" id="board">
 <div class="l"><b>Your Score</b><svg viewBox="0 0 120 70"><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/><path id="arc" d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="var(--ok)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" style="opacity:0;transition:stroke-dashoffset .8s"/></svg><b id="score" style="color:var(--muted)">0/100</b><div id="delta" style="font-weight:600;font-size:.95rem;min-height:1.4em"></div>
-<div id="cats" style="text-align:left"><div class="mini"><span>Content</span><span class="pill p-none">–</span></div><div class="mini"><span>Sections</span><span class="pill p-none">–</span></div><div class="mini"><span>ATS Essentials</span><span class="pill p-none">–</span></div><div class="mini"><span>HR Red Flags</span><span class="pill p-none">–</span></div><div class="mini"><span>Discrimination</span><span class="pill p-none">–</span></div><div class="mini"><span>Keywords</span><span class="pill p-none">–</span></div></div><button class="btn" id="fixbtn" hidden style="width:100%;margin-top:18px;padding:13px">Fix my resume</button></div>
+<div id="cats" style="text-align:left"><div class="mini"><span>Content</span><span class="pill p-none">–</span></div><div class="mini"><span>Sections</span><span class="pill p-none">–</span></div><div class="mini"><span>ATS Essentials</span><span class="pill p-none">–</span></div><div class="mini"><span>HR Red Flags</span><span class="pill p-none">–</span></div><div class="mini"><span>Discrimination</span><span class="pill p-none">–</span></div><div class="mini"><span>Keywords</span><span class="pill p-none">–</span></div></div><button class="btn" id="fixbtn" data-cost="fix" hidden style="width:100%;margin-top:18px;padding:13px">Fix my resume</button></div>
 <div class="r" id="detail"><h3 style="margin:0 0 14px;font-size:1.2rem">YOUR RESULTS</h3><p style="font-size:1.05rem;color:var(--muted);margin:0">Upload your resume or paste your text to see your score and exactly what to fix.</p></div>
 </div></div>
 </div>
@@ -117,21 +117,25 @@ function notResume(g,meta){
   $("status").textContent="Not scored: "+(g.unreadable?"no readable text.":"this doesn't look like a resume.");
   $("board").scrollIntoView({behavior:"smooth"});
 }
-$("fixbtn").onclick=()=>{
+$("fixbtn").onclick=async()=>{
   if(!RT)return;
+  if(window.CV&&CV.state==="on"){const r=await CV.spend("fix");if(!r.ok)return}
   const {S,notes}=parseResume(RT),issues=[];
   for(const c in CATS)CATS[c].forEach(x=>{if(x.st!=="ok")issues.push({st:x.st,name:x.name,msg:x.msg})});
   issues.sort((a,b)=>(a.st==="bad"?0:1)-(b.st==="bad"?0:1));
   try{localStorage.removeItem("cvscan_resume_id");localStorage.setItem("cvscan_resume",JSON.stringify(S));localStorage.setItem("cvscan_fix",JSON.stringify({score:TOT,issues:issues.slice(0,12),notes}))}catch(e){toast("Couldn't save to this browser. Storage may be blocked.");return}
   location.href="builder.html";
 };
-function analyze(text,meta){
+const cvReady=async()=>{for(let i=0;i<60&&!window.CV;i++)await new Promise(r=>setTimeout(r,50));if(window.CV)await CV.ready};
+async function analyze(text,meta){
   text=text.trim();RT=text;if(!meta.quiet)META=meta;
   const lower=text.toLowerCase(),wc=words(text).length;
   const lines=text.split("\n").map(l=>l.trim()).filter(Boolean);
   const bl=lines.filter(l=>/^[-•*▪–·●◦]\s*/.test(l)).map(l=>l.replace(/^[-•*▪–·●◦]\s*/,""));
   if(wc<30)return notResume({unreadable:true},meta);
   const gate=resumeCheck(text);if(!gate.ok)return notResume(gate,meta);
+  let used=null;
+  if(!meta.quiet){await cvReady();if(window.CV&&CV.state==="on"){const r=await CV.spend("check");if(!r.ok){RT="";if(r.msg)$("status").textContent=r.msg;return}used=r}}
   const bullets=bl.length?bl:lines.filter(l=>l.length>50&&/^[A-Z]/.test(l));
   const C={Content:[],Sections:[],"ATS Essentials":[],"HR Red Flags":[],Discrimination:[],Keywords:[]};
   const add=(c,name,st,msg,ex,sg)=>C[c].push({name,st,msg,ex:ex||[],sg:sg||""});
@@ -192,7 +196,7 @@ function analyze(text,meta){
     setDelta(prev&&typeof prev.score==="number"&&Date.now()-prev.t<30*864e5?TOT-prev.score:null);
     try{localStorage.setItem("cvscan_last",JSON.stringify({score:TOT,t:Date.now()}))}catch(e){}
   }
-  if(!meta.quiet)$("status").textContent="Checked "+(meta.file||"your pasted text")+".";
+  if(!meta.quiet)$("status").textContent="Checked "+(meta.file||"your pasted text")+"."+(used&&used.cost?" "+used.cost+" tokens used, "+used.balance+" left.":"");
 }
 
 const cnt=(l,t)=>Math.max(...t.split("|").map(a=>(l.match(new RegExp("(^|[^a-z0-9+#])"+rx(a)+"(s|es)?(?![a-z0-9+#])","g"))||[]).length));
