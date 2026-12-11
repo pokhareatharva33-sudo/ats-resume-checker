@@ -14,9 +14,9 @@
 <div class="glass tbar noprint">
 <label for="tpl" class="priv">Template</label><select id="tpl" style="width:auto"></select>
 <label for="acc" class="priv">Colour</label><select id="acc" style="width:auto"></select><label for="fnt" class="priv">Font</label><select id="fnt" style="width:auto"></select>
-<button class="btn" data-act="pdf">Download PDF</button><button class="btn" data-act="docx">Download Word</button><button class="btn out" data-act="save" data-needs-account hidden>Save to account</button><button class="btn out" data-act="mine" data-needs-account hidden>My resumes</button><button class="btn out" data-act="check" data-cost="check">Check ATS score</button>
+<button class="btn" data-act="pdf">Download PDF</button><button class="btn" data-act="docx">Download Word</button><button class="btn out" data-act="check">Check ATS score</button>
 <button class="btn out" data-act="sample">Load sample</button><button class="btn out" data-act="blank">Start blank</button>
-<span class="priv" style="flex-basis:100%">Download PDF opens your browser's print dialog. Choose “Save as PDF”. Your resume autosaves in this browser.</span>
+<span class="priv" style="flex-basis:100%">Download PDF opens your browser's print dialog. Choose “Save as PDF”. Your resume is saved in this browser only.</span>
 </div>
 <div class="glass noprint" id="fixp" hidden style="margin-top:16px"></div>
 <div class="layout">
@@ -97,11 +97,9 @@ document.addEventListener("click",e=>{
   else if(a==="del"){S[l.dataset.l].splice(+l.dataset.i,1);lists();update()}
   else if(a==="add-exp"){S.exp.push({role:"",co:"",dates:"",bullets:""});lists();update()}
   else if(a==="add-edu"){S.edu.push({school:"",deg:"",dates:""});lists();update()}
-  else if(a==="sample"){try{localStorage.removeItem("cvscan_resume_id")}catch(x){}S=Object.assign(clone(SAMPLE),{template:S.template,accent:S.accent,font:S.font});init()}
-  else if(a==="blank"){if(confirm("Clear everything and start with a blank resume?")){try{localStorage.removeItem("cvscan_resume_id")}catch(x){}S={template:S.template,accent:S.accent,font:S.font,name:"",title:"",email:"",phone:"",loc:"",links:"",summary:"",exp:[{role:"",co:"",dates:"",bullets:""}],edu:[{school:"",deg:"",dates:""}],skills:""};init()}}
+  else if(a==="sample"){S=Object.assign(clone(SAMPLE),{template:S.template,accent:S.accent,font:S.font});init()}
+  else if(a==="blank"){if(confirm("Clear everything and start with a blank resume?")){S={template:S.template,accent:S.accent,font:S.font,name:"",title:"",email:"",phone:"",loc:"",links:"",summary:"",exp:[{role:"",co:"",dates:"",bullets:""}],edu:[{school:"",deg:"",dates:""}],skills:""};init()}}
   else if(a==="docx"){const u=URL.createObjectURL(makeDocx(S,S.template,navigator.language)),k=document.createElement("a");k.href=u;k.download=((S.name||"Resume").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_")||"Resume")+"_Resume.docx";document.body.append(k);k.click();k.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
-  else if(a==="save"){window.CV?CV.save(S):toast("Accounts aren't set up yet")}
-  else if(a==="mine"){window.CV&&CV.mine()}
   else if(a==="pdf"){document.title=(S.name||"Resume")+" – Resume";window.print()}
   else if(a==="check"){try{localStorage.setItem("cvscan_text",resumeText(S))}catch(x){}location.href="index.html#check"}
 });
@@ -118,4 +116,4 @@ init();
 })();
 </script>
 </body>
-</html>s
+</html>
