@@ -260,6 +260,9 @@ try{if(location.hash==="#check"){const t=localStorage.getItem("cvscan_text");if(
   if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   st.addEventListener("pointermove",e=>{const r=st.getBoundingClientRect();tx=e.clientX-r.left;ty=e.clientY-r.top;go()});
   st.addEventListener("pointerleave",()=>{rest();go()});
+  const touch=e=>{const t=e.touches&&e.touches[0];if(!t)return;const r=st.getBoundingClientRect();tx=t.clientX-r.left;ty=t.clientY-r.top;go()};
+  st.addEventListener("touchstart",touch,{passive:true});st.addEventListener("touchmove",touch,{passive:true});
+  st.addEventListener("touchend",()=>{clearTimeout(window.__fxT);window.__fxT=setTimeout(()=>{rest();go()},1600)},{passive:true});
   addEventListener("resize",()=>{rest();x=tx;y=ty;draw()});
 })();
 </script>
