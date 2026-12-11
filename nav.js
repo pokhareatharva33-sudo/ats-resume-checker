@@ -24,6 +24,20 @@ if(hd){
 }
 const ft=document.getElementById("ftr");
 if(ft)ft.innerHTML='<div class="wrap">© CVScan · <a href="index.html">Resume Checker</a> · <a href="builder.html">Resume Builder</a> · <a href="templates.html">Templates</a> · <a href="examples.html">Examples</a> · <a href="how-to-write-a-resume.html">Learn</a><br>Scores come from simple rule-based checks and are a guide, not a guarantee.</div>';
+if(document.body.classList.contains("inner")){
+  const fx=document.createElement("div");fx.className="fx";fx.setAttribute("aria-hidden","true");fx.innerHTML='<div class="blob"></div><div class="glass-grid"></div>';document.body.prepend(fx);
+  const bl=fx.firstChild;let tx=0,ty=0,x=0,y=0,run=false;
+  const rest=()=>{tx=innerWidth/2;ty=innerHeight*.42};
+  const draw=()=>{bl.style.transform="translate3d("+(x-bl.offsetWidth/2)+"px,"+(y-bl.offsetHeight/2)+"px,0)"};
+  const tick=()=>{x+=(tx-x)*.07;y+=(ty-y)*.07;draw();if(Math.abs(tx-x)>.5||Math.abs(ty-y)>.5)requestAnimationFrame(tick);else run=false};
+  const go=()=>{if(!run){run=true;requestAnimationFrame(tick)}};
+  rest();x=tx;y=ty;draw();
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    addEventListener("pointermove",e=>{tx=e.clientX;ty=e.clientY;go()},{passive:true});
+    document.addEventListener("mouseout",e=>{if(!e.relatedTarget){rest();go()}});
+    addEventListener("resize",()=>{rest();x=tx;y=ty;draw()});
+  }
+}
 document.addEventListener("click",closeMenus);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenus()});
 })();
