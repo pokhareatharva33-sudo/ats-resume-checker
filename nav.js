@@ -34,6 +34,9 @@ if(document.body.classList.contains("inner")){
   rest();x=tx;y=ty;draw();
   if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
     addEventListener("pointermove",e=>{tx=e.clientX;ty=e.clientY;go()},{passive:true});
+    const touch=e=>{const t=e.touches&&e.touches[0];if(!t)return;tx=t.clientX;ty=t.clientY;go()};
+    addEventListener("touchstart",touch,{passive:true});addEventListener("touchmove",touch,{passive:true});
+    addEventListener("touchend",()=>{clearTimeout(window.__fxT);window.__fxT=setTimeout(()=>{rest();go()},1600)},{passive:true});
     document.addEventListener("mouseout",e=>{if(!e.relatedTarget){rest();go()}});
     addEventListener("resize",()=>{rest();x=tx;y=ty;draw()});
   }
