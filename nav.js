@@ -5,7 +5,7 @@ window.toast=m=>{t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h
 function closeMenus(){document.querySelectorAll(".menu").forEach(m=>m.classList.remove("open"));document.querySelectorAll(".nb").forEach(b=>b.removeAttribute("aria-expanded"))}
 const hd=document.getElementById("hdr");
 if(hd){
-  hd.innerHTML='<div class="wrap"><nav><a class="logo" href="index.html">CVScan</a><span id="menus" style="display:flex;gap:2px"></span><span class="sp"></span><a class="btn hide" href="builder.html">Get Started</a></nav></div>';
+  hd.innerHTML='<div class="wrap"><nav><a class="logo" href="index.html">CVScan</a><span id="menus" style="display:flex;gap:2px"></span><span class="sp"></span></nav></div>';
   const mh=hd.querySelector("#menus");
   for(const [name,cols] of Object.entries(MENUS)){
     const d=document.createElement("div");d.className="dd";
