@@ -188,3 +188,14 @@ button.chip:hover{background:var(--soft)}
 .inner .title,.inner .art,.inner .tgrid .glass,.inner .layout>*{animation:rise .5s ease both}
 @media (prefers-reduced-motion:reduce){.inner .title,.inner .art,.inner .tgrid .glass,.inner .layout>*{animation:none}.inner .glass,.inner .btn,.inner .rb,.inner .next a{transition:none}}
 @media print{.fx{display:none!important}}
+
+/* tools + learning buttons above the FAQ */
+.hub{max-width:1000px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:760px){.hub{grid-template-columns:minmax(0,1fr)}}
+.hub .grp{background:rgba(255,255,255,.62);backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);border:1px solid rgba(255,255,255,.85);box-shadow:0 18px 50px rgba(40,110,200,.14),inset 0 1px 0 rgba(255,255,255,.95);border-radius:16px;padding:20px}
+.hub h3{margin:0 0 12px;font:700 1.15rem Georgia,serif}
+.hub a{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;margin-bottom:10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.85);text-decoration:none;font-weight:600;transition:transform .2s ease,box-shadow .2s ease,background .2s ease}
+.hub a:last-child{margin-bottom:0}
+.hub a:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(40,110,200,.18);background:#fff}
+.hub a::after{content:"→";font-size:1.1rem;flex-shrink:0}
+.hub small{display:block;color:var(--muted);font-weight:400}
