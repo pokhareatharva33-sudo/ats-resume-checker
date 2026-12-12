@@ -34,7 +34,7 @@
 <div class="prevcol"><div id="pv"></div></div>
 </div></div>
 <footer id="ftr" class="noprint"></footer>
-<script src="data.js"></script><script src="nav.js"></script><script src="resume.js"></script><script src="docx.js"></script>
+<script src="data.js"></script><script src="nav.js"></script><script src="resume.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY="cvscan_resume",clone=o=>JSON.parse(JSON.stringify(o)),L=t=>t.split("|")[0];
@@ -99,7 +99,14 @@ document.addEventListener("click",e=>{
   else if(a==="add-edu"){S.edu.push({school:"",deg:"",dates:""});lists();update()}
   else if(a==="sample"){S=Object.assign(clone(SAMPLE),{template:S.template,accent:S.accent,font:S.font});init()}
   else if(a==="blank"){if(confirm("Clear everything and start with a blank resume?")){S={template:S.template,accent:S.accent,font:S.font,name:"",title:"",email:"",phone:"",loc:"",links:"",summary:"",exp:[{role:"",co:"",dates:"",bullets:""}],edu:[{school:"",deg:"",dates:""}],skills:""};init()}}
-  else if(a==="docx"){const u=URL.createObjectURL(makeDocx(S,S.template,navigator.language)),k=document.createElement("a");k.href=u;k.download=((S.name||"Resume").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_")||"Resume")+"_Resume.docx";document.body.append(k);k.click();k.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+  else if(a==="docx"){
+    try{
+      if(typeof makeDocx!=="function")throw new Error("Word export code didn't load");
+      const u=URL.createObjectURL(makeDocx(S,S.template,navigator.language)),k=document.createElement("a");
+      k.href=u;k.download=((S.name||"Resume").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_")||"Resume")+"_Resume.docx";
+      document.body.append(k);k.click();k.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+    }catch(err){toast("Word download failed: "+(err.message||err)+". Refresh and try again.")}
+  }
   else if(a==="pdf"){document.title=(S.name||"Resume")+" – Resume";window.print()}
   else if(a==="check"){try{localStorage.setItem("cvscan_text",resumeText(S))}catch(x){}location.href="index.html#check"}
 });
